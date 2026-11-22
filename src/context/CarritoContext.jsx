@@ -21,14 +21,15 @@ export function CarritoProvider(props) {
             const guardado = JSON.parse(
                 localStorage.getItem(CLAVE) || '[]'
             );
-    const carrito = estadoCarrito[0];
-    const setCarrito = estadoCarrito[1];
 
             return Array.isArray(guardado) ? guardado : [];
         } catch {
             return [];
         }
     });
+
+    const carrito = estadoCarrito[0];
+    const setCarrito = estadoCarrito[1];
 
     // Guardar el carrito cada vez que cambie
     useEffect(() => {
