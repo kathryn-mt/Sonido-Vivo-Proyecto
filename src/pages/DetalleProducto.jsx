@@ -226,7 +226,32 @@ function DetalleProducto() {
 
           {/* PRECIO */}
 
-          <h3 className="mb-4">
+          {/* PRECIO ANTERIOR Y DESCUENTO */}
+
+          {Number(producto.precioAnterior) > Number(producto.precio) && (
+
+            <div className="mb-2">
+
+              <span className="text-muted text-decoration-line-through me-3">
+                Antes: ${Number(producto.precioAnterior).toLocaleString('es-CL')}
+              </span>
+
+              <span className="badge bg-danger">
+                -{Math.round(
+                  (1 - Number(producto.precio) /
+                    Number(producto.precioAnterior)) * 100
+                )}%
+              </span>
+
+            </div>
+
+          )}
+
+          <h3 className={
+            Number(producto.precioAnterior) > Number(producto.precio)
+              ? 'mb-4 text-danger fw-bold'
+              : 'mb-4'
+          }>
             ${Number(producto.precio).toLocaleString('es-CL')}
           </h3>
 

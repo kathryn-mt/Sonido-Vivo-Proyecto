@@ -11,16 +11,15 @@ export function registrarPedido(datos) {
     throw new Error('No se pudieron leer los pedidos.');
   }
 
-  const pedido = {
-    ...datos,
+  const pedido = Object.assign({}, datos, {
     id: `SV-${Date.now()}`,
     fecha: new Date().toISOString(),
     estado: 'Pendiente'
-  };
+  });
 
   localStorage.setItem(
     CLAVE,
-    JSON.stringify([...guardados, pedido])
+    JSON.stringify(guardados.concat(pedido))
   );
 
   return pedido;
@@ -60,10 +59,7 @@ export function actualizarEstadoPedido(id, nuevoEstado) {
   // Buscar el pedido y cambiar su estado
   const pedidosActualizados = pedidos.map(pedido => {
     if (pedido.id === id) {
-      pedidoActualizado = {
-        ...pedido,
-        estado: nuevoEstado
-      };
+      pedidoActualizado = Object.assign({}, pedido, { estado: nuevoEstado });
 
       return pedidoActualizado;
     }

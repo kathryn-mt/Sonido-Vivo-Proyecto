@@ -25,14 +25,18 @@ function Navbar() {
   const carrito = useCarrito();
   const catalogo = useCatalogo();
   const navigate = useNavigate();
-  const [menuCuentaAbierto, setMenuCuentaAbierto] = useState(false);
+  const estadoMenuCuentaAbierto = useState(false);
+  const menuCuentaAbierto = estadoMenuCuentaAbierto[0];
+  const setMenuCuentaAbierto = estadoMenuCuentaAbierto[1];
 
-  const [sesion, setSesion] = useState(function() {
+  const estadoSesion = useState(function() {
     return {
       autenticado: estaAutenticado(),
       usuario: obtenerUsuario()
     };
   });
+  const sesion = estadoSesion[0];
+  const setSesion = estadoSesion[1];
 
   useEffect(() => {
     function manejarSesionExpirada() {
@@ -76,9 +80,15 @@ function Navbar() {
   }
 
   // Obtener las categorías del catálogo sin repetirlas
-  const categorias = [
-    ...new Set(catalogo.productos.map(p => p.categoria).filter(Boolean))
-  ].sort((a, b) => a.localeCompare(b, 'es'));
+  const categorias = Array.from(
+    new Set(
+      catalogo.productos.map(function (producto) {
+        return producto.categoria;
+      }).filter(Boolean)
+    )
+  ).sort(function (a, b) {
+    return a.localeCompare(b, 'es');
+  });
 
   return (
     <BsNavbar

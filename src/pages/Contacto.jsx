@@ -24,23 +24,25 @@ function Contacto() {
   useTituloPagina('Contacto');
 
   // Estados del formulario
-  const [datos, setDatos] = useState(datosIniciales);
-  const [errores, setErrores] = useState({});
-  const [confirmacion, setConfirmacion] = useState('');
+  const estadoDatos = useState(datosIniciales);
+  const datos = estadoDatos[0];
+  const setDatos = estadoDatos[1];
+  const estadoErrores = useState({});
+  const errores = estadoErrores[0];
+  const setErrores = estadoErrores[1];
+  const estadoConfirmacion = useState('');
+  const confirmacion = estadoConfirmacion[0];
+  const setConfirmacion = estadoConfirmacion[1];
 
   // Actualizar los campos cuando el usuario escribe
   function manejarCambio(e) {
-    const { name, value } = e.target;
+    const campoFormulario = e.target;
+    const name = campoFormulario.name;
+    const value = campoFormulario.value;
 
-    setDatos(actual => ({
-      ...actual,
-      [name]: value
-    }));
+    setDatos(actual => (Object.assign({}, actual, { [name]: value })));
 
-    setErrores(actual => ({
-      ...actual,
-      [name]: ''
-    }));
+    setErrores(actual => (Object.assign({}, actual, { [name]: '' })));
 
     setConfirmacion('');
   }
@@ -117,7 +119,7 @@ function Contacto() {
     );
 
     // Limpiar formulario
-    setDatos({ ...datosIniciales });
+    setDatos(Object.assign({}, datosIniciales));
   }
 
   return (

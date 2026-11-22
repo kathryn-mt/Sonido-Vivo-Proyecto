@@ -61,7 +61,7 @@ export async function actualizarUsuario(idUsuario, datosUsuario) {
                 region: datosUsuario.region,
                 comuna: datosUsuario.comuna,
                 direccion: datosUsuario.direccion,
-                ...(datosUsuario.rol ? { rol: datosUsuario.rol } : {})
+                rol: datosUsuario.rol || undefined
             }
         );
 

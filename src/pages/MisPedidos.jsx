@@ -17,10 +17,18 @@ function MisPedidos() {
 
   useTituloPagina('Mis pedidos');
 
-  const [numeroPedido, setNumeroPedido] = useState('');
-  const [correo, setCorreo] = useState('');
-  const [pedido, setPedido] = useState(null);
-  const [error, setError] = useState('');
+  const estadoNumeroPedido = useState('');
+  const numeroPedido = estadoNumeroPedido[0];
+  const setNumeroPedido = estadoNumeroPedido[1];
+  const estadoCorreo = useState('');
+  const correo = estadoCorreo[0];
+  const setCorreo = estadoCorreo[1];
+  const estadoPedido = useState(null);
+  const pedido = estadoPedido[0];
+  const setPedido = estadoPedido[1];
+  const estadoError = useState('');
+  const error = estadoError[0];
+  const setError = estadoError[1];
 
   function formatearPrecio(valor) {
     return '$' + Number(valor).toLocaleString('es-CL');

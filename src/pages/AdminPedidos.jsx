@@ -26,16 +26,22 @@ function AdminPedidos() {
   useTituloPagina('Administración de pedidos');
 
   // Guardar los pedidos en el estado de React
-  const [pedidos, setPedidos] = useState(() => {
+  const estadoPedidos = useState(() => {
     try {
       return listarPedidos();
+  const pedidos = estadoPedidos[0];
+  const setPedidos = estadoPedidos[1];
     } catch {
       return [];
     }
   });
 
-  const [mensaje, setMensaje] = useState('');
-  const [error, setError] = useState('');
+  const estadoMensaje = useState('');
+  const mensaje = estadoMensaje[0];
+  const setMensaje = estadoMensaje[1];
+  const estadoError = useState('');
+  const error = estadoError[0];
+  const setError = estadoError[1];
 
   // Mostrar precios en pesos chilenos
   function formatearPrecio(precio) {

@@ -11,14 +11,18 @@ const CarritoContext = createContext(null);
 
 const CLAVE = 'sonido_vivo_carrito';
 
-export function CarritoProvider({ children }) {
-    const { productos } = useCatalogo();
+export function CarritoProvider(props) {
+    const children = props.children;
+    const contextoCatalogo = useCatalogo();
+    const productos = contextoCatalogo.productos;
 
-    const [carrito, setCarrito] = useState(() => {
+    const estadoCarrito = useState(() => {
         try {
             const guardado = JSON.parse(
                 localStorage.getItem(CLAVE) || '[]'
             );
+    const carrito = estadoCarrito[0];
+    const setCarrito = estadoCarrito[1];
 
             return Array.isArray(guardado) ? guardado : [];
         } catch {
@@ -45,21 +49,20 @@ export function CarritoProvider({ children }) {
             if (existente) {
                 return actual.map(item =>
                     item.id === producto.id
-                        ? {
-                            ...item,
+                        ? Object.assign({}, item, {
                             cantidad: Math.min(
                                 item.cantidad + 1,
                                 Number(producto.stock)
                             )
-                        }
+                        })
                         : item
                 );
             }
 
-            return [
-                ...actual,
-                { id: producto.id, cantidad: 1 }
-            ];
+            return actual.concat({
+                id: producto.id,
+                cantidad: 1
+            });
         });
     }
 
@@ -91,7 +94,7 @@ export function CarritoProvider({ children }) {
                 ? actual.filter(item => item.id !== Number(id))
                 : actual.map(item =>
                     item.id === Number(id)
-                        ? { ...item, cantidad: nuevaCantidad }
+                        ? Object.assign({}, item, { cantidad: nuevaCantidad })
                         : item
                 )
         );
@@ -113,13 +116,12 @@ export function CarritoProvider({ children }) {
                 return null;
             }
 
-            return {
-                ...producto,
+            return Object.assign({}, producto, {
                 cantidad: Math.min(
                     item.cantidad,
                     Number(producto.stock)
                 )
-            };
+            });
         })
         .filter(Boolean);
 

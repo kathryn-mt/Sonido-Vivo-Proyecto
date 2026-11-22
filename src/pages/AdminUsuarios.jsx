@@ -129,23 +129,57 @@ function AdminUsuarios() {
     useTituloPagina('Gestión de usuarios');
 
     const usuarioActual = obtenerUsuario();
-    const [usuarios, setUsuarios] = useState([]);
-    const [cargando, setCargando] = useState(true);
-    const [error, setError] = useState('');
-    const [mensaje, setMensaje] = useState('');
-    const [busqueda, setBusqueda] = useState('');
-    const [filtroRol, setFiltroRol] = useState('');
-    const [filtroEstado, setFiltroEstado] = useState('');
-    const [usuarioEdicion, setUsuarioEdicion] = useState(null);
-    const [datos, setDatos] = useState(null);
-    const [errores, setErrores] = useState({});
-    const [mostrarEdicion, setMostrarEdicion] = useState(false);
-    const [cargandoDetalle, setCargandoDetalle] = useState(false);
-    const [guardando, setGuardando] = useState(false);
-    const [usuarioDesactivacion, setUsuarioDesactivacion] = useState(null);
-    const [desactivando, setDesactivando] = useState(false);
-    const [usuarioReactivacion, setUsuarioReactivacion] = useState(null);
-    const [reactivando, setReactivando] = useState(false);
+    const estadoUsuarios = useState([]);
+    const usuarios = estadoUsuarios[0];
+    const setUsuarios = estadoUsuarios[1];
+    const estadoCargando = useState(true);
+    const cargando = estadoCargando[0];
+    const setCargando = estadoCargando[1];
+    const estadoError = useState('');
+    const error = estadoError[0];
+    const setError = estadoError[1];
+    const estadoMensaje = useState('');
+    const mensaje = estadoMensaje[0];
+    const setMensaje = estadoMensaje[1];
+    const estadoBusqueda = useState('');
+    const busqueda = estadoBusqueda[0];
+    const setBusqueda = estadoBusqueda[1];
+    const estadoFiltroRol = useState('');
+    const filtroRol = estadoFiltroRol[0];
+    const setFiltroRol = estadoFiltroRol[1];
+    const estadoFiltroEstado = useState('');
+    const filtroEstado = estadoFiltroEstado[0];
+    const setFiltroEstado = estadoFiltroEstado[1];
+    const estadoUsuarioEdicion = useState(null);
+    const usuarioEdicion = estadoUsuarioEdicion[0];
+    const setUsuarioEdicion = estadoUsuarioEdicion[1];
+    const estadoDatos = useState(null);
+    const datos = estadoDatos[0];
+    const setDatos = estadoDatos[1];
+    const estadoErrores = useState({});
+    const errores = estadoErrores[0];
+    const setErrores = estadoErrores[1];
+    const estadoMostrarEdicion = useState(false);
+    const mostrarEdicion = estadoMostrarEdicion[0];
+    const setMostrarEdicion = estadoMostrarEdicion[1];
+    const estadoCargandoDetalle = useState(false);
+    const cargandoDetalle = estadoCargandoDetalle[0];
+    const setCargandoDetalle = estadoCargandoDetalle[1];
+    const estadoGuardando = useState(false);
+    const guardando = estadoGuardando[0];
+    const setGuardando = estadoGuardando[1];
+    const estadoUsuarioDesactivacion = useState(null);
+    const usuarioDesactivacion = estadoUsuarioDesactivacion[0];
+    const setUsuarioDesactivacion = estadoUsuarioDesactivacion[1];
+    const estadoDesactivando = useState(false);
+    const desactivando = estadoDesactivando[0];
+    const setDesactivando = estadoDesactivando[1];
+    const estadoUsuarioReactivacion = useState(null);
+    const usuarioReactivacion = estadoUsuarioReactivacion[0];
+    const setUsuarioReactivacion = estadoUsuarioReactivacion[1];
+    const estadoReactivando = useState(false);
+    const reactivando = estadoReactivando[0];
+    const setReactivando = estadoReactivando[1];
     const comunas = datos ? regionesComunas[datos.region] || [] : [];
     const propiaCuenta = esMismoUsuario(usuarioEdicion, usuarioActual);
 
@@ -175,9 +209,11 @@ function AdminUsuarios() {
     }, []);
 
     function manejarCambio(evento) {
-        const { name, value } = evento.target;
+        const campoFormulario = evento.target;
+        const name = campoFormulario.name;
+        const value = campoFormulario.value;
         setDatos(function(datosActuales) {
-            const nuevosDatos = { ...datosActuales, [name]: value };
+            const nuevosDatos = Object.assign({}, datosActuales, { [name]: value });
 
             if (name === 'region' && !regionesComunas[value]?.includes(datosActuales.comuna)) {
                 nuevosDatos.comuna = '';
@@ -186,7 +222,7 @@ function AdminUsuarios() {
             return nuevosDatos;
         });
         setErrores(function(erroresActuales) {
-            const nuevosErrores = { ...erroresActuales, [name]: '' };
+            const nuevosErrores = Object.assign({}, erroresActuales, { [name]: '' });
             if (name === 'region') {
                 nuevosErrores.comuna = '';
             }
@@ -257,7 +293,7 @@ function AdminUsuarios() {
             setUsuarios(function(anteriores) {
                 return anteriores.map(function(usuario) {
                     return String(usuario.id) === String(usuarioEdicion.id)
-                        ? { ...usuario, ...datosActualizacion }
+                        ? Object.assign({}, usuario, datosActualizacion)
                         : usuario;
                 });
             });
@@ -294,7 +330,7 @@ function AdminUsuarios() {
             setUsuarios(function(anteriores) {
                 return anteriores.map(function(usuario) {
                     return String(usuario.id) === String(usuarioDesactivacion.id)
-                        ? { ...usuario, activo: false }
+                        ? Object.assign({}, usuario, { activo: false })
                         : usuario;
                 });
             });
@@ -326,7 +362,7 @@ function AdminUsuarios() {
             setUsuarios(function(anteriores) {
                 return anteriores.map(function(usuario) {
                     return String(usuario.id) === String(usuarioReactivacion.id)
-                        ? { ...usuario, activo: true }
+                        ? Object.assign({}, usuario, { activo: true })
                         : usuario;
                 });
             });

@@ -19,12 +19,15 @@ const imagenesCategorias = {
 
 function Categorias() {
   useTituloPagina('Categorías');
-  const { productos } = useCatalogo();
+  const catalogo = useCatalogo();
+  const productos = catalogo.productos;
 
   // Obtener categorías sin repetir
-  const categorias = [
-    ...new Set(productos.map(p => p.categoria))
-  ];
+  const categorias = Array.from(
+    new Set(productos.map(function (producto) {
+      return producto.categoria;
+    }))
+  );
 
   return (
     <section className="categorias-pagina py-5">

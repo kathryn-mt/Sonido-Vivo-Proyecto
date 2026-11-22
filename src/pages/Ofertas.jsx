@@ -11,7 +11,8 @@ import { useTituloPagina } from '../hooks/useTituloPagina';
 function Ofertas() {
   useTituloPagina('Ofertas');
   
-  const { productos } = useCatalogo();
+  const catalogo = useCatalogo();
+  const productos = catalogo.productos;
 
   // Solo mostrar productos con descuento y stock
   const ofertasDestacadas = productos.filter(producto =>

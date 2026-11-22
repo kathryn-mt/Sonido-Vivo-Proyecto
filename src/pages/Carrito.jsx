@@ -9,14 +9,13 @@ import '../styles/carrito.css';
 function Carrito() {
   useTituloPagina('Carrito');
 
-  const {
-    carrito,
-    actualizarCantidad,
-    eliminarDelCarrito,
-    vaciarCarrito,
-    total,
-    cantidadTotal
-  } = useCarrito();
+  const contextoCarrito = useCarrito();
+  const carrito = contextoCarrito.carrito;
+  const actualizarCantidad = contextoCarrito.actualizarCantidad;
+  const eliminarDelCarrito = contextoCarrito.eliminarDelCarrito;
+  const vaciarCarrito = contextoCarrito.vaciarCarrito;
+  const total = contextoCarrito.total;
+  const cantidadTotal = contextoCarrito.cantidadTotal;
 
 
   // Formatear precios en pesos chilenos

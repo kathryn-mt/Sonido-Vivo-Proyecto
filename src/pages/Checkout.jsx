@@ -17,43 +17,49 @@ import { useCatalogo } from '../context/CatalogoContext';
 
 function Checkout() {
   useTituloPagina('Checkout');
-  const { refrescarProductos } = useCatalogo();
-  const {
-    carrito,
-    total,
-    cantidadTotal,
-    vaciarCarrito
-  } = useCarrito();
+  const contextoCatalogo = useCatalogo();
+  const refrescarProductos = contextoCatalogo.refrescarProductos;
+  const contextoCarrito = useCarrito();
+  const carrito = contextoCarrito.carrito;
+  const total = contextoCarrito.total;
+  const cantidadTotal = contextoCarrito.cantidadTotal;
+  const vaciarCarrito = contextoCarrito.vaciarCarrito;
 
-  const [datos, setDatos] = useState({
+  const estadoDatos = useState({
     nombre: '',
     correo: '',
     telefono: '',
     direccion: '',
     comuna: ''
   });
+  const datos = estadoDatos[0];
+  const setDatos = estadoDatos[1];
 
-  const [entrega, setEntrega] = useState('retiro');
-  const [errores, setErrores] = useState({});
-  const [mensajeError, setMensajeError] = useState('');
-  const [pedidoConfirmado, setPedidoConfirmado] = useState(null);
+  const estadoEntrega = useState('retiro');
+  const entrega = estadoEntrega[0];
+  const setEntrega = estadoEntrega[1];
+  const estadoErrores = useState({});
+  const errores = estadoErrores[0];
+  const setErrores = estadoErrores[1];
+  const estadoMensajeError = useState('');
+  const mensajeError = estadoMensajeError[0];
+  const setMensajeError = estadoMensajeError[1];
+  const estadoPedidoConfirmado = useState(null);
+  const pedidoConfirmado = estadoPedidoConfirmado[0];
+  const setPedidoConfirmado = estadoPedidoConfirmado[1];
 
   function formatearPrecio(valor) {
     return '$' + Number(valor).toLocaleString('es-CL');
   }
 
   function manejarCambio(e) {
-    const { name, value } = e.target;
+    const campoFormulario = e.target;
+    const name = campoFormulario.name;
+    const value = campoFormulario.value;
 
-    setDatos(actual => ({
-      ...actual,
-      [name]: value
-    }));
+    setDatos(actual => (Object.assign({}, actual, { [name]: value })));
 
-    setErrores(actual => ({
-      ...actual,
-      [name]: ''
-    }));
+    setErrores(actual => (Object.assign({}, actual, { [name]: '' })));
   }
 
   function confirmarPedido(e) {

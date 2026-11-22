@@ -30,10 +30,14 @@ const marcasDestacadas = [
 function Inicio() {
   useTituloPagina('Inicio');
 
-  const { productos } = useCatalogo();
+  const catalogo = useCatalogo();
+  const productos = catalogo.productos;
   const navigate = useNavigate();
 
-  const [busqueda, setBusqueda] = useState('');
+  const estadoBusqueda = useState('');
+
+  const busqueda = estadoBusqueda[0];
+  const setBusqueda = estadoBusqueda[1];
 
   // Mostrar cuatro productos disponibles
   const destacados = productos

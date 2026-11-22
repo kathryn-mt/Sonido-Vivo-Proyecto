@@ -2,9 +2,12 @@
 import { useState } from 'react';
 import { Card, Button, Badge } from 'react-bootstrap';
 
-function TarjetaArticulo({ articulo }) {
+function TarjetaArticulo(props) {
+  const articulo = props.articulo;
 
-  const [expandido, setExpandido] = useState(false);
+  const estadoExpandido = useState(false);
+  const expandido = estadoExpandido[0];
+  const setExpandido = estadoExpandido[1];
 
   function cambiarVista() {
     setExpandido(!expandido);

@@ -38,17 +38,11 @@ function FormularioLogin(props) {
     const valorCampo = evento.target.value;
 
     setDatos(function(datosActuales) {
-      return {
-        ...datosActuales,
-        [nombreCampo]: valorCampo
-      };
+      return Object.assign({}, datosActuales, { [nombreCampo]: valorCampo });
     });
 
     setErrores(function(erroresActuales) {
-      return {
-        ...erroresActuales,
-        [nombreCampo]: ''
-      };
+      return Object.assign({}, erroresActuales, { [nombreCampo]: '' });
     });
 
     if (props.limpiarError) {
