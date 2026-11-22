@@ -99,39 +99,11 @@ function FormularioProducto(props) {
 
   function validarFormulario(datosAValidar) {
 
-    const nuevosErrores = validarProducto(
+    return validarProducto(
       datosAValidar,
       productos,
-      producto?.id
+      producto?.id ?? null
     );
-
-    const precioActual = Number(datosAValidar.precio);
-    const precioAnterior = datosAValidar.precioAnterior;
-
-    // Validar precio anterior solamente si existe
-    if (precioAnterior !== '') {
-
-      const precioAnteriorNumero = Number(precioAnterior);
-
-      if (
-        !Number.isFinite(precioAnteriorNumero) ||
-        precioAnteriorNumero <= 0
-      ) {
-
-        nuevosErrores.precioAnterior =
-          'Ingresa un precio anterior válido.';
-
-      } else if (
-        precioActual > 0 &&
-        precioAnteriorNumero <= precioActual
-      ) {
-
-        nuevosErrores.precioAnterior =
-          'El precio anterior debe ser mayor al precio actual.';
-      }
-    }
-
-    return nuevosErrores;
   }
 
   // ========================================
@@ -325,6 +297,7 @@ function FormularioProducto(props) {
             placeholder="/assets/instrumento.jpg"
             value={datos.imagen}
             onChange={manejarCambio}
+            error={errores.imagen}
           />
 
           {/* BOTONES */}

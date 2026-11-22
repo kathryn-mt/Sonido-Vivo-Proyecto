@@ -217,3 +217,99 @@ describe('Validaciones de productos - Katy', function () {
   });
 
 });
+
+// PRUEBAS ADICIONALES DE VALIDACIONES - KATY
+
+describe('Validaciones adicionales de productos', function () {
+
+  function crearProductoValido() {
+    return {
+      codigo: 'MIC-001',
+      nombre: 'Microfono dinamico',
+      marca: 'Shure',
+      modelo: 'SM58',
+      categoria: 'Micrófonos',
+      precio: 100000,
+      precioAnterior: 150000,
+      stock: 10,
+      descripcion: 'Microfono para sonido en vivo',
+      imagen: '/assets/microfono.jpg'
+    };
+  }
+
+  it('acepta un producto en oferta', function () {
+    const datos = crearProductoValido();
+    expect(validarProducto(datos)).toEqual({});
+  });
+
+  it('acepta un producto sin oferta', function () {
+    const datos = crearProductoValido();
+    datos.precioAnterior = null;
+
+    expect(validarProducto(datos)).toEqual({});
+  });
+
+  it('rechaza un precio anterior menor al actual', function () {
+    const datos = crearProductoValido();
+    datos.precioAnterior = 50000;
+
+    expect(validarProducto(datos).precioAnterior).toBeDefined();
+  });
+
+  it('rechaza precios iguales en una oferta', function () {
+    const datos = crearProductoValido();
+    datos.precioAnterior = datos.precio;
+
+    expect(validarProducto(datos).precioAnterior).toBeDefined();
+  });
+
+  it('rechaza un precio anterior decimal', function () {
+    const datos = crearProductoValido();
+    datos.precioAnterior = 150000.5;
+
+    expect(validarProducto(datos).precioAnterior).toBeDefined();
+  });
+
+  it('rechaza un precio actual igual a cero', function () {
+    const datos = crearProductoValido();
+    datos.precio = 0;
+
+    expect(validarProducto(datos).precio).toBeDefined();
+  });
+
+  it('rechaza una marca vacia', function () {
+    const datos = crearProductoValido();
+    datos.marca = '';
+
+    expect(validarProducto(datos).marca).toBeDefined();
+  });
+
+  it('rechaza un modelo vacio', function () {
+    const datos = crearProductoValido();
+    datos.modelo = '';
+
+    expect(validarProducto(datos).modelo).toBeDefined();
+  });
+
+  it('rechaza un codigo demasiado largo', function () {
+    const datos = crearProductoValido();
+    datos.codigo = 'A'.repeat(51);
+
+    expect(validarProducto(datos).codigo).toBeDefined();
+  });
+
+  it('rechaza una imagen demasiado larga', function () {
+    const datos = crearProductoValido();
+    datos.imagen = 'A'.repeat(501);
+
+    expect(validarProducto(datos).imagen).toBeDefined();
+  });
+
+  it('rechaza un stock superior al limite de PostgreSQL', function () {
+    const datos = crearProductoValido();
+    datos.stock = 2147483648;
+
+    expect(validarProducto(datos).stock).toBeDefined();
+  });
+
+});

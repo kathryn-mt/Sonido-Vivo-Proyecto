@@ -104,22 +104,15 @@ export function CatalogoProvider(props) {
 
   async function crearProducto(datos) {
 
-    setError('');
+    const nuevo = await crearProductoService(datos);
 
-    try {
+    setProductos(function (actuales) {
+      return actuales.filter(function (producto) {
+        return producto.id !== nuevo.id;
+      }).concat(nuevo);
+    });
 
-      const nuevo = await crearProductoService(datos);
-
-      await refrescarProductos();
-
-      return nuevo;
-
-    } catch (errorPeticion) {
-
-      setError('No fue posible registrar el producto.');
-
-      throw errorPeticion;
-    }
+    return nuevo;
   }
 
 
@@ -128,48 +121,42 @@ export function CatalogoProvider(props) {
 
   async function actualizarProducto(id, cambios) {
 
-    setError('');
+    const actualizado = await actualizarProductoService(
+      id,
+      cambios
+    );
 
-    try {
+    setProductos(function (actuales) {
 
-      const actualizado = await actualizarProductoService(
-        id,
-        cambios
-      );
+      return actuales.map(function (producto) {
 
-      await refrescarProductos();
+        if (producto.id === Number(id)) {
+          return actualizado;
+        }
 
-      return actualizado;
+        return producto;
+      });
+    });
 
-    } catch (errorPeticion) {
-
-      setError('No fue posible actualizar el producto.');
-
-      throw errorPeticion;
-    }
+    return actualizado;
   }
+
 
   // ELIMINAR PRODUCTO
 
 
   async function eliminarProducto(id) {
 
-    setError('');
+    const eliminado = await eliminarProductoService(id);
 
-    try {
+    setProductos(function (actuales) {
 
-      const eliminado = await eliminarProductoService(id);
+      return actuales.filter(function (producto) {
+        return producto.id !== Number(id);
+      });
+    });
 
-      await refrescarProductos();
-
-      return eliminado;
-
-    } catch (errorPeticion) {
-
-      setError('No fue posible eliminar el producto.');
-
-      throw errorPeticion;
-    }
+    return eliminado;
   }
 
 
