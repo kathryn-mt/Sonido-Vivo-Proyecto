@@ -2,6 +2,7 @@ import api from './api';
 import { crearUsuarioDTO } from '../dto/usuario.dto';
 import {
     limpiarSesion,
+    SESSION_UPDATED_EVENT,
     TOKEN_KEY,
     USER_KEY
 } from './authSession';
@@ -36,6 +37,7 @@ function guardarSesion(datos) {
         USER_KEY,
         JSON.stringify(usuario)
     );
+    window.dispatchEvent(new Event(SESSION_UPDATED_EVENT));
 
     return {
         mensaje: datos.mensaje,
@@ -163,14 +165,46 @@ export function estaAutenticado() {
     const token = obtenerToken();
 
     if (!token || !tokenTieneExpiracionValida(token)) {
-        if (token) {
-            cerrarSesion();
-        }
-
+        if (token) cerrarSesion();
         return false;
     }
 
     return true;
+}
+
+export function obtenerExpiracionToken(token = obtenerToken()) {
+    if (!token) {
+        return null;
+    }
+
+    const segmentos = token.split('.');
+
+    if (
+        segmentos.length !== 3 ||
+        segmentos.some(segmento => !segmento || segmento.length % 4 === 1)
+    ) {
+        return null;
+    }
+
+    const encabezado = decodificarSegmentoJWT(segmentos[0]);
+    const declaraciones = decodificarSegmentoJWT(segmentos[1]);
+
+    if (
+        !encabezado ||
+        typeof encabezado !== 'object' ||
+        Array.isArray(encabezado) ||
+        !declaraciones ||
+        typeof declaraciones !== 'object' ||
+        Array.isArray(declaraciones) ||
+        typeof declaraciones.exp !== 'number' ||
+        !Number.isFinite(declaraciones.exp)
+    ) {
+        return null;
+    }
+
+    const expiracion = declaraciones.exp * 1000;
+
+    return Number.isFinite(expiracion) ? expiracion : null;
 }
 
 function decodificarSegmentoJWT(segmento) {
@@ -191,32 +225,8 @@ function decodificarSegmentoJWT(segmento) {
 }
 
 function tokenTieneExpiracionValida(token) {
-    const segmentos = token.split('.');
-
-    if (
-        segmentos.length !== 3 ||
-        segmentos.some(segmento => !segmento || segmento.length % 4 === 1)
-    ) {
-        return false;
-    }
-
-    const encabezado = decodificarSegmentoJWT(segmentos[0]);
-    const declaraciones = decodificarSegmentoJWT(segmentos[1]);
-
-    if (
-        !encabezado ||
-        typeof encabezado !== 'object' ||
-        Array.isArray(encabezado) ||
-        !declaraciones ||
-        typeof declaraciones !== 'object' ||
-        Array.isArray(declaraciones) ||
-        typeof declaraciones.exp !== 'number' ||
-        !Number.isFinite(declaraciones.exp)
-    ) {
-        return false;
-    }
-
-    return declaraciones.exp > Date.now() / 1000;
+    const expiracion = obtenerExpiracionToken(token);
+    return expiracion !== null && expiracion > Date.now();
 }
 
 // ==========================================

@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor
+} from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 const contextoMocks = vi.hoisted(function() {
@@ -13,6 +20,7 @@ const contextoMocks = vi.hoisted(function() {
 
 const usuarioServiceMocks = vi.hoisted(function() {
   return {
+    comprobarSesionUsuario: vi.fn().mockResolvedValue({}),
     obtenerPerfilUsuario: vi.fn(),
     actualizarPerfilUsuario: vi.fn(),
     registrarVendedor: vi.fn(),
@@ -36,6 +44,7 @@ vi.mock('./context/CatalogoContext', function() {
 
 vi.mock('./services/usuarioService', function() {
   return {
+    comprobarSesionUsuario: usuarioServiceMocks.comprobarSesionUsuario,
     obtenerPerfilUsuario: usuarioServiceMocks.obtenerPerfilUsuario,
     actualizarPerfilUsuario: usuarioServiceMocks.actualizarPerfilUsuario,
     registrarVendedor: usuarioServiceMocks.registrarVendedor,
@@ -75,12 +84,18 @@ function renderizarRutaProtegida(ruta, rol, expiracion) {
     sessionStorage.setItem('sonido_vivo_token', crearTokenPrueba(expiracion));
     sessionStorage.setItem(
       'sonido_vivo_usuario',
-      JSON.stringify({ nombre: 'Usuario', apellido: 'Prueba', rol })
+      JSON.stringify({ id: 42, nombre: 'Usuario', apellido: 'Prueba', rol })
     );
   }
 
   window.history.replaceState({}, '', ruta);
   return render(<App />);
+}
+
+async function avanzarTiempo(ms) {
+  await act(async function() {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
 }
 
 describe('Protección del panel de administración', function() {
@@ -89,7 +104,12 @@ describe('Protección del panel de administración', function() {
     sessionStorage.clear();
     api.defaults.adapter = adaptadorApiOriginal;
     window.history.replaceState({}, '', '/');
+    vi.useRealTimers();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
+    usuarioServiceMocks.comprobarSesionUsuario
+      .mockReset()
+      .mockResolvedValue({});
   });
 
   it('redirige al login y protege /admin después del cierre de sesión', async function() {
@@ -97,6 +117,7 @@ describe('Protección del panel de administración', function() {
     sessionStorage.setItem(
       'sonido_vivo_usuario',
       JSON.stringify({
+        id: 42,
         nombre: 'Admin',
         apellido: 'Prueba',
         rol: 'ADMINISTRADOR'
@@ -213,6 +234,7 @@ describe('Protección del panel de administración', function() {
     sessionStorage.setItem(
       'sonido_vivo_usuario',
       JSON.stringify({
+        id: 42,
         nombre: 'Admin',
         apellido: 'Prueba',
         rol: 'ADMINISTRADOR'
@@ -239,6 +261,7 @@ describe('Protección del panel de administración', function() {
     sessionStorage.setItem(
       'sonido_vivo_usuario',
       JSON.stringify({
+        id: 42,
         nombre: 'Admin',
         apellido: 'Prueba',
         rol: 'ADMINISTRADOR'
@@ -376,6 +399,339 @@ describe('Protección del panel de administración', function() {
     expect(sessionStorage.getItem('sonido_vivo_token')).toBeNull();
     expect(sessionStorage.getItem('sonido_vivo_usuario')).toBeNull();
     expect(usuarioServiceMocks.listarUsuarios).not.toHaveBeenCalled();
+  });
+
+  it('comprueba la sesión al iniciar, recuperar el foco y cada 60 segundos', async function() {
+    vi.useFakeTimers();
+    sessionStorage.setItem('sonido_vivo_token', crearTokenPrueba());
+    sessionStorage.setItem(
+      'sonido_vivo_usuario',
+      JSON.stringify({ id: 42, rol: 'CLIENTE' })
+    );
+    usuarioServiceMocks.comprobarSesionUsuario.mockResolvedValue({
+      id: 42,
+      rol: 'CLIENTE'
+    });
+    contextoMocks.useCarrito.mockReturnValue({ cantidadTotal: 0 });
+    contextoMocks.useCatalogo.mockReturnValue({ productos: [] });
+    window.history.replaceState({}, '', '/');
+
+    await act(async function() {
+      render(<App />);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(usuarioServiceMocks.comprobarSesionUsuario).toHaveBeenCalledTimes(1);
+
+    await act(async function() {
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(usuarioServiceMocks.comprobarSesionUsuario).toHaveBeenCalledTimes(2);
+
+    await act(async function() {
+      await vi.advanceTimersByTimeAsync(60 * 1000);
+    });
+    expect(usuarioServiceMocks.comprobarSesionUsuario).toHaveBeenCalledTimes(3);
+  });
+
+  it('cierra la sesión al alcanzar la expiración automática del JWT', async function() {
+    vi.useFakeTimers();
+    const expiracion = Math.floor(Date.now() / 1000) + 2;
+    sessionStorage.setItem('sonido_vivo_token', crearTokenPrueba(expiracion));
+    sessionStorage.setItem(
+      'sonido_vivo_usuario',
+      JSON.stringify({ id: 42, rol: 'CLIENTE' })
+    );
+    contextoMocks.useCarrito.mockReturnValue({ cantidadTotal: 0 });
+    contextoMocks.useCatalogo.mockReturnValue({ productos: [] });
+    window.history.replaceState({}, '', '/');
+
+    await act(async function() {
+      render(<App />);
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+
+    expect(window.location.pathname).toBe('/login');
+    expect(sessionStorage.getItem('sonido_vivo_token')).toBeNull();
+    expect(sessionStorage.getItem('sonido_vivo_usuario')).toBeNull();
+  });
+
+  it('limpia y redirige una sesión expirada al cargar una ruta pública', async function() {
+    sessionStorage.setItem(
+      'sonido_vivo_token',
+      crearTokenPrueba(Math.floor(Date.now() / 1000) - 1)
+    );
+    sessionStorage.setItem(
+      'sonido_vivo_usuario',
+      JSON.stringify({ id: 42, rol: 'CLIENTE' })
+    );
+    contextoMocks.useCarrito.mockReturnValue({ cantidadTotal: 0 });
+    contextoMocks.useCatalogo.mockReturnValue({ productos: [] });
+    window.history.replaceState({}, '', '/');
+
+    render(<App />);
+
+    await waitFor(function() {
+      expect(window.location.pathname).toBe('/login');
+    });
+
+    expect(sessionStorage.getItem('sonido_vivo_token')).toBeNull();
+    expect(sessionStorage.getItem('sonido_vivo_usuario')).toBeNull();
+  });
+
+  it('cierra la sesión si la comprobación de perfil recibe HTTP 401', async function() {
+    sessionStorage.setItem('sonido_vivo_token', crearTokenPrueba());
+    sessionStorage.setItem(
+      'sonido_vivo_usuario',
+      JSON.stringify({ id: 42, rol: 'CLIENTE' })
+    );
+    usuarioServiceMocks.comprobarSesionUsuario.mockImplementation(function() {
+      return api.get('/v1/usuarios/42');
+    });
+    api.defaults.adapter = async function(config) {
+      const error = new Error('Sesión inválida');
+      error.config = config;
+      error.response = {
+        status: 401,
+        data: { mensaje: 'Usuario desactivado' },
+        config
+      };
+
+      throw error;
+    };
+    contextoMocks.useCarrito.mockReturnValue({ cantidadTotal: 0 });
+    contextoMocks.useCatalogo.mockReturnValue({ productos: [] });
+    window.history.replaceState({}, '', '/');
+
+    render(<App />);
+
+    await waitFor(function() {
+      expect(window.location.pathname).toBe('/login');
+    });
+
+    expect(sessionStorage.getItem('sonido_vivo_token')).toBeNull();
+    expect(sessionStorage.getItem('sonido_vivo_usuario')).toBeNull();
+  });
+
+  it('reinicia el plazo si el usuario interactúa antes de los 12 minutos', async function() {
+    vi.useFakeTimers();
+    renderizarRutaProtegida('/', 'CLIENTE');
+
+    await avanzarTiempo(11 * 60 * 1000);
+    fireEvent.pointerDown(document.body);
+    await avanzarTiempo(11 * 60 * 1000 + 59 * 1000);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await avanzarTiempo(1000);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('sincroniza la actividad entre pestañas de la misma cuenta', async function() {
+    vi.useFakeTimers();
+    const canales = [];
+    class CanalActividadFalso {
+      constructor(nombre) {
+        this.nombre = nombre;
+        this.onmessage = null;
+        this.cerrado = false;
+        canales.push(this);
+      }
+
+      postMessage() {}
+
+      close() {
+        this.cerrado = true;
+      }
+    }
+
+    vi.stubGlobal('BroadcastChannel', CanalActividadFalso);
+    renderizarRutaProtegida('/', 'CLIENTE');
+    await avanzarTiempo(11 * 60 * 1000 + 59 * 1000);
+
+    canales[0].onmessage({
+      data: { type: 'activity', userId: '42' }
+    });
+    await avanzarTiempo(1000);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(canales[0].cerrado).toBe(false);
+  });
+
+  it('muestra la advertencia y la cuenta regresiva al minuto 12', async function() {
+    vi.useFakeTimers();
+    renderizarRutaProtegida('/', 'CLIENTE');
+
+    await avanzarTiempo(12 * 60 * 1000);
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '¿Sigues ahí?' })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Tu sesión está a punto de cerrarse por inactividad/)
+    ).toBeInTheDocument();
+    expect(screen.getByText('02:00')).toBeInTheDocument();
+  });
+
+  it('continúa solo tras validar el JWT y el perfil, y reinicia el plazo', async function() {
+    vi.useFakeTimers();
+    usuarioServiceMocks.comprobarSesionUsuario.mockResolvedValue({
+      id: 42,
+      rol: 'CLIENTE'
+    });
+    renderizarRutaProtegida('/', 'CLIENTE');
+
+    await avanzarTiempo(12 * 60 * 1000);
+    const comprobacionesAntesDeContinuar =
+      usuarioServiceMocks.comprobarSesionUsuario.mock.calls.length;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Sí, continuar en Sonido Vivo' })
+    );
+
+    await act(async function() {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(sessionStorage.getItem('sonido_vivo_token')).not.toBeNull();
+    expect(usuarioServiceMocks.comprobarSesionUsuario.mock.calls.length)
+      .toBeGreaterThan(comprobacionesAntesDeContinuar);
+    await avanzarTiempo(500);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(usuarioServiceMocks.comprobarSesionUsuario).toHaveBeenCalled();
+
+    await avanzarTiempo(11 * 60 * 1000 + 59 * 1000);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await avanzarTiempo(1000);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('cierra automáticamente la sesión al completar los 14 minutos', async function() {
+    vi.useFakeTimers();
+    renderizarRutaProtegida('/', 'CLIENTE');
+
+    await avanzarTiempo(14 * 60 * 1000);
+
+    expect(sessionStorage.getItem('sonido_vivo_token')).toBeNull();
+    expect(sessionStorage.getItem('sonido_vivo_usuario')).toBeNull();
+    expect(window.location.pathname).toBe('/login');
+  });
+
+  it('permite cerrar la sesión manualmente desde la advertencia', async function() {
+    vi.useFakeTimers();
+    renderizarRutaProtegida('/', 'CLIENTE');
+
+    await avanzarTiempo(12 * 60 * 1000);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+
+    expect(sessionStorage.getItem('sonido_vivo_token')).toBeNull();
+    expect(sessionStorage.getItem('sonido_vivo_usuario')).toBeNull();
+    expect(window.location.pathname).toBe('/login');
+    await avanzarTiempo(500);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('prioriza la expiración del JWT si vence antes de los 14 minutos', async function() {
+    vi.useFakeTimers();
+    const expiracion = Math.floor(Date.now() / 1000) + 13 * 60;
+    renderizarRutaProtegida('/', 'CLIENTE', expiracion);
+
+    await avanzarTiempo(13 * 60 * 1000);
+
+    expect(sessionStorage.getItem('sonido_vivo_token')).toBeNull();
+    expect(sessionStorage.getItem('sonido_vivo_usuario')).toBeNull();
+    expect(window.location.pathname).toBe('/login');
+  });
+
+  it('cierra la sesión durante la cuenta regresiva cuando el backend responde 401', async function() {
+    vi.useFakeTimers();
+    let usuarioDesactivado = false;
+    usuarioServiceMocks.comprobarSesionUsuario.mockImplementation(function() {
+      return api.get('/v1/usuarios/42').then(function(respuesta) {
+        return respuesta.data.usuario;
+      });
+    });
+    api.defaults.adapter = async function(config) {
+      if (usuarioDesactivado) {
+        const error = new Error('Usuario desactivado');
+        error.config = config;
+        error.response = {
+          status: 401,
+          data: { mensaje: 'Usuario desactivado' },
+          config
+        };
+        throw error;
+      }
+
+      return {
+        status: 200,
+        data: { usuario: { id: 42, rol: 'CLIENTE' } },
+        headers: {},
+        config
+      };
+    };
+    renderizarRutaProtegida('/', 'CLIENTE');
+    await avanzarTiempo(12 * 60 * 1000);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    usuarioDesactivado = true;
+    window.dispatchEvent(new Event('focus'));
+    await act(async function() {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(sessionStorage.getItem('sonido_vivo_token')).toBeNull();
+    expect(sessionStorage.getItem('sonido_vivo_usuario')).toBeNull();
+    expect(window.location.pathname).toBe('/login');
+    await avanzarTiempo(500);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('detiene los temporizadores de inactividad al cerrar sesión', async function() {
+    vi.useFakeTimers();
+    const canales = [];
+    class CanalActividadFalso {
+      constructor() {
+        this.onmessage = null;
+        this.cerrado = false;
+        canales.push(this);
+      }
+
+      postMessage() {}
+
+      close() {
+        this.cerrado = true;
+      }
+    }
+
+    vi.stubGlobal('BroadcastChannel', CanalActividadFalso);
+    renderizarRutaProtegida('/admin', 'ADMINISTRADOR');
+
+    fireEvent.click(screen.getByRole('button', { name: /Mi cuenta/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    expect(canales[0].cerrado).toBe(true);
+    await avanzarTiempo(14 * 60 * 1000);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(sessionStorage.getItem('sonido_vivo_token')).toBeNull();
+  });
+
+  it.each([
+    ['ADMINISTRADOR', '/admin'],
+    ['VENDEDOR', '/vendedor'],
+    ['CLIENTE', '/']
+  ])('muestra la advertencia para el rol %s', async function(rol, ruta) {
+    vi.useFakeTimers();
+    renderizarRutaProtegida(ruta, rol);
+
+    await avanzarTiempo(12 * 60 * 1000);
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Sí, continuar en Sonido Vivo' })
+    ).toBeInTheDocument();
   });
 
   it('permite que un vendedor autenticado acceda a su panel', function() {

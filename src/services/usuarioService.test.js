@@ -19,6 +19,7 @@ vi.mock('./api.js', function() {
 import {
     actualizarPerfilUsuario,
     actualizarUsuario,
+    comprobarSesionUsuario,
     desactivarUsuario,
     listarUsuarios,
     obtenerPerfilUsuario,
@@ -51,6 +52,15 @@ describe('Servicio de usuario', function() {
 
         expect(apiMock.get).toHaveBeenCalledWith('/v1/usuarios/42');
         expect(perfil).toEqual(usuario);
+    });
+
+    it('comprueba la sesión consultando el perfil del usuario autenticado', async function() {
+        const usuario = { id: 42, rol: 'CLIENTE', activo: true };
+        apiMock.get.mockResolvedValue({ data: { usuario } });
+
+        await expect(comprobarSesionUsuario(42)).resolves.toEqual(usuario);
+
+        expect(apiMock.get).toHaveBeenCalledWith('/v1/usuarios/42');
     });
 
     it('lista usuarios desde el endpoint de administración', async function() {

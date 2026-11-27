@@ -20,6 +20,7 @@ import {
   cerrarSesion,
   estaAutenticado,
   iniciarSesionPersonal,
+  obtenerExpiracionToken,
   obtenerToken,
   obtenerUsuario
 } from './authService.js';
@@ -86,11 +87,13 @@ describe('Servicio de autenticación personal', function() {
   });
 
   it('considera autenticado un JWT con expiración futura', function() {
-    const token = crearTokenPrueba(Math.floor(Date.now() / 1000) + 3600);
+    const expiracion = Math.floor(Date.now() / 1000) + 3600;
+    const token = crearTokenPrueba(expiracion);
     sessionStorage.setItem('sonido_vivo_token', token);
 
     expect(estaAutenticado()).toBe(true);
     expect(obtenerToken()).toBe(token);
+    expect(obtenerExpiracionToken(token)).toBe(expiracion * 1000);
   });
 
   it('limpia la sesión cuando el JWT está vencido', function() {

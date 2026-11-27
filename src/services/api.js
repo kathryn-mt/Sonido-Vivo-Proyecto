@@ -1,7 +1,6 @@
 import axios from 'axios';
 import {
-    limpiarSesion,
-    SESSION_EXPIRED_EVENT,
+    expirarSesion,
     TOKEN_KEY
 } from './authSession';
 
@@ -54,8 +53,7 @@ api.interceptors.response.use(
             sessionStorage.getItem(TOKEN_KEY) &&
             !esRutaDeAutenticacion(config?.url)
         ) {
-            limpiarSesion();
-            window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+            expirarSesion();
         }
 
         return Promise.reject(error);

@@ -49,6 +49,19 @@ export async function obtenerPerfilUsuario(idUsuario) {
     }
 }
 
+export async function comprobarSesionUsuario(idUsuario) {
+    const respuesta = await api.get(
+        `/v1/usuarios/${encodeURIComponent(idUsuario)}`
+    );
+    const usuario = respuesta.data?.usuario;
+
+    if (!usuario || typeof usuario !== 'object' || Array.isArray(usuario)) {
+        throw new Error('La respuesta del servidor no contiene el perfil del usuario.');
+    }
+
+    return usuario;
+}
+
 export async function actualizarUsuario(idUsuario, datosUsuario) {
     try {
         const respuesta = await api.put(

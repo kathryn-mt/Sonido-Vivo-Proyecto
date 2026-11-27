@@ -112,4 +112,34 @@ describe('Manejo de sesión en respuestas HTTP', function() {
     expect(manejarSesionExpirada).not.toHaveBeenCalled();
 
   });
+
+  it('mantiene la sesión cuando una solicitud recibe HTTP 403', async function() {
+    sessionStorage.setItem('sonido_vivo_token', 'jwt-de-prueba');
+    sessionStorage.setItem(
+      'sonido_vivo_usuario',
+      JSON.stringify({ rol: 'CLIENTE' })
+    );
+    api.defaults.adapter = config => {
+      const error = new Error('Acceso denegado');
+      error.config = config;
+      error.response = {
+        status: 403,
+        data: { mensaje: 'No tienes permisos' },
+        config
+      };
+
+      return Promise.reject(error);
+    };
+
+    const manejarSesionExpirada = vi.fn();
+    observarSesionExpirada(manejarSesionExpirada);
+
+    await expect(api.get('/v1/recurso-administrativo')).rejects.toThrow(
+      'Acceso denegado'
+    );
+
+    expect(sessionStorage.getItem('sonido_vivo_token')).toBe('jwt-de-prueba');
+    expect(sessionStorage.getItem('sonido_vivo_usuario')).not.toBeNull();
+    expect(manejarSesionExpirada).not.toHaveBeenCalled();
+  });
 });

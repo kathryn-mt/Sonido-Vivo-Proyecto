@@ -71,6 +71,7 @@ function Navbar() {
 
   function manejarCerrarSesion() {
     cerrarSesion();
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     setMenuCuentaAbierto(false);
     setSesion({
       autenticado: false,

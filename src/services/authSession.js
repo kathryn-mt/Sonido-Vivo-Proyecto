@@ -7,6 +7,10 @@ export function limpiarSesion() {
   sessionStorage.removeItem(USER_KEY);
 }
 
+export function expirarSesion() {
+  limpiarSesion();
+  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+}
 
 export const SESSION_UPDATED_EVENT = 'sonido-vivo:session-updated';
 
