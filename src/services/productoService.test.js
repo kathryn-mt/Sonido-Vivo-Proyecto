@@ -59,7 +59,8 @@ describe('Servicio de productos - Katy', function () {
           modelo: 'Flip 6',
           categoria: 'Audio',
           precio: 89990,
-          stock: 10
+          stock: 10,
+          imagen: '/assets/productos/GA001.jpg'
         }
       ]
     });
@@ -71,6 +72,27 @@ describe('Servicio de productos - Katy', function () {
     expect(productos.length).toBe(1);
 
     expect(productos[0].nombre).toBe('Parlante Bluetooth');
+    expect(productos[0].imagen).toBe('/assets/productos/GA001.jpg');
+  });
+
+  it('debe aceptar imagen_url cuando la API la entrega sin normalizar', async function () {
+
+    api.get.mockResolvedValue({
+      data: [
+        {
+          id: 1,
+          codigo: 'GA001',
+          nombre: 'Guitarra acústica',
+          precio: 129990,
+          stock: 8,
+          imagen_url: '/assets/productos/GA001.jpg'
+        }
+      ]
+    });
+
+    const productos = await listarProductos();
+
+    expect(productos[0].imagen).toBe('/assets/productos/GA001.jpg');
   });
 
 

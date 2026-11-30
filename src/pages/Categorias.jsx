@@ -47,9 +47,14 @@ function Categorias() {
 
         {categorias.map(categoria => {
 
-          const cantidad = productos.filter(
+          const productosCategoria = productos.filter(
             p => p.categoria === categoria
-          ).length;
+          );
+          const productoRepresentativo = productosCategoria.find(
+            producto =>
+              producto.imagen ===
+              `/assets/productos/${producto.codigo}.jpg`
+          ) || productosCategoria[0];
 
           return (
             <Col key={categoria}>
@@ -62,6 +67,7 @@ function Categorias() {
                 <div className="categoria-imagen-contenedor">
                   <img
                     src={
+                      productoRepresentativo?.imagen ||
                       imagenesCategorias[categoria] ||
                       '/assets/logo.jpg'
                     }
@@ -76,7 +82,7 @@ function Categorias() {
                 </h2>
 
                 <p className="categoria-cantidad">
-                  {cantidad} {cantidad === 1
+                  {productosCategoria.length} {productosCategoria.length === 1
                     ? 'producto disponible'
                     : 'productos disponibles'}
                 </p>
