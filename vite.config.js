@@ -11,10 +11,7 @@ export default defineConfig(function (config) {
     );
 
     // Dirección del backend para este entorno
-    const backendURL =
-        env.VITE_API_PROXY_TARGET ||
-        'http://172.31.47.94:3000';
-
+    const backendURL = env.VITE_API_PROXY_TARGET;
     return {
 
         plugins: [react()],
