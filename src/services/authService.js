@@ -128,6 +128,26 @@ export async function cambiarPassword(passwordActual, passwordNueva) {
     }
 }
 
+export async function verificarPerfilSesion() {
+    const respuesta = await api.get('/v1/auth/perfil');
+    const usuario = respuesta.data?.usuario;
+
+    if (
+        !usuario ||
+        typeof usuario !== 'object' ||
+        Array.isArray(usuario) ||
+        usuario.id === undefined ||
+        usuario.id === null ||
+        (typeof usuario.id !== 'string' && typeof usuario.id !== 'number') ||
+        typeof usuario.rol !== 'string' ||
+        !usuario.rol.trim()
+    ) {
+        throw new Error('La respuesta del servidor no contiene un perfil válido.');
+    }
+
+    return usuario;
+}
+
 // ==========================================
 // OBTENER TOKEN
 // ==========================================

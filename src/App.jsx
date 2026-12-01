@@ -7,28 +7,58 @@ import {
   useLocation,
   useNavigate
 } from 'react-router-dom';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react';
 import { Alert, Button, Modal } from 'react-bootstrap';
 import {
   estaAutenticado,
   cerrarSesion,
   obtenerExpiracionToken,
   obtenerToken,
-  obtenerUsuario
+  obtenerUsuario,
+  verificarPerfilSesion
 } from './services/authService';
 import {
   expirarSesion,
   SESSION_EXPIRED_EVENT,
   SESSION_UPDATED_EVENT,
-  actualizarUsuarioSesion
+  sincronizarPerfilAutenticado
 } from './services/authSession';
-import { comprobarSesionUsuario } from './services/usuarioService';
-
 import LayoutPrincipal from './components/templates/LayoutPrincipal';
 
 const INACTIVIDAD_AVISO_MS = 12 * 60 * 1000;
 const INACTIVIDAD_CIERRE_MS = 2 * 60 * 1000;
 const INACTIVIDAD_CANAL = 'sonido-vivo:session-inactivity';
+const EstadoSesionContext = createContext(null);
+
+function AccesoPendiente() {
+  const { estadoSesion, reintentarValidacion } = useContext(EstadoSesionContext);
+
+  if (estadoSesion === 'validando') {
+    return <p role="status">Validando la sesión...</p>;
+  }
+
+  if (estadoSesion === 'error') {
+    return (
+      <div role="alert">
+        No fue posible validar tu sesión. Comprueba tu conexión e inténtalo
+        nuevamente.
+        <button type="button" onClick={reintentarValidacion}>
+          Reintentar
+        </button>
+      </div>
+    );
+  }
+
+  return null;
+}
 
 // Páginas principales
 import Inicio from './pages/Inicio';
@@ -61,6 +91,12 @@ import RegistroVendedor from './pages/RegistroVendedor';
 
 function RutaProtegidaAdministrador(props) {
 
+  const { estadoSesion } = useContext(EstadoSesionContext);
+
+  if (estadoSesion === 'validando' || estadoSesion === 'error') {
+    return <AccesoPendiente />;
+  }
+
   const autenticado = estaAutenticado();
   const usuario = obtenerUsuario();
 
@@ -81,6 +117,12 @@ function RutaProtegidaAdministrador(props) {
 
 function RutaProtegidaVendedor(props) {
 
+  const { estadoSesion } = useContext(EstadoSesionContext);
+
+  if (estadoSesion === 'validando' || estadoSesion === 'error') {
+    return <AccesoPendiente />;
+  }
+
   const autenticado = estaAutenticado();
   const usuario = obtenerUsuario();
 
@@ -100,6 +142,12 @@ function RutaProtegidaVendedor(props) {
 }
 
 function RutaProtegidaUsuario(props) {
+
+  const { estadoSesion } = useContext(EstadoSesionContext);
+
+  if (estadoSesion === 'validando' || estadoSesion === 'error') {
+    return <AccesoPendiente />;
+  }
 
   const autenticado = estaAutenticado();
   const usuario = obtenerUsuario();
@@ -122,7 +170,12 @@ function RutaProtegidaUsuario(props) {
 function ManejadorSesionExpirada() {
   const navigate = useNavigate();
   const location = useLocation();
+  const {
+    setEstadoSesion,
+    reintentosValidacion
+  } = useContext(EstadoSesionContext);
   const solicitudEnCurso = useRef(null);
+  const tokenValidado = useRef(null);
   const [avisoInactividad, setAvisoInactividad] = useState(false);
   const [segundosRestantes, setSegundosRestantes] = useState(120);
   const [validandoContinuacion, setValidandoContinuacion] = useState(false);
@@ -135,7 +188,7 @@ function ManejadorSesionExpirada() {
     ? obtenerExpiracionToken(tokenAlRenderizar)
     : null;
 
-  function verificarTokenVigente() {
+  const verificarTokenVigente = useCallback(function() {
     const token = obtenerToken();
 
     if (!token) {
@@ -150,44 +203,52 @@ function ManejadorSesionExpirada() {
     }
 
     return { token, expiracion };
-  }
+  }, []);
 
-  function verificarSesionRemota(confirmarRecientemente = false) {
+  const verificarSesionRemota = useCallback(function verificarSesionRemotaCallback(
+    confirmarRecientemente = false
+  ) {
     const sesion = verificarTokenVigente();
 
     if (!sesion) {
+      setEstadoSesion('anonima');
       return Promise.resolve(false);
+    }
+
+    if (tokenValidado.current !== sesion.token) {
+      setEstadoSesion('validando');
     }
 
     if (solicitudEnCurso.current) {
       if (confirmarRecientemente) {
         return solicitudEnCurso.current.then(function(sesionActiva) {
-          return sesionActiva ? verificarSesionRemota() : false;
+          return sesionActiva ? verificarSesionRemotaCallback() : false;
         });
       }
 
       return solicitudEnCurso.current;
     }
 
-    const usuario = obtenerUsuario();
-
-    if (usuario?.id === undefined || usuario?.id === null || usuario.id === '') {
-      console.error('No se pudo validar la sesión: falta el identificador del usuario.');
-      return Promise.resolve(false);
-    }
-
     const promesa = Promise.resolve()
-      .then(() => comprobarSesionUsuario(usuario.id))
+      .then(() => verificarPerfilSesion())
       .then(function(usuarioActualizado) {
         if (obtenerToken() !== sesion.token) {
           return false;
         }
-        actualizarUsuarioSesion(usuarioActualizado);
+        tokenValidado.current = sesion.token;
+        sincronizarPerfilAutenticado(usuarioActualizado);
+        setEstadoSesion('validada');
         return true;
       })
       .catch(function(error) {
         if (error.response?.status !== 401) {
           console.error('No se pudo comprobar la sesión con el servidor.', error);
+          if (
+            obtenerToken() === sesion.token &&
+            tokenValidado.current !== sesion.token
+          ) {
+            setEstadoSesion('error');
+          }
         }
         return false;
       })
@@ -199,10 +260,12 @@ function ManejadorSesionExpirada() {
 
     solicitudEnCurso.current = promesa;
     return promesa;
-  }
+  }, [setEstadoSesion, verificarTokenVigente]);
 
   useLayoutEffect(function() {
     function redirigirAlLogin() {
+      tokenValidado.current = null;
+      setEstadoSesion('anonima');
       if (location.pathname !== '/login') {
         navigate('/login', { replace: true });
       }
@@ -220,7 +283,13 @@ function ManejadorSesionExpirada() {
     return function() {
       window.removeEventListener(SESSION_EXPIRED_EVENT, redirigirAlLogin);
     };
-  }, [expiracionAlRenderizar, location.pathname, navigate, tokenAlRenderizar]);
+  }, [
+    expiracionAlRenderizar,
+    location.pathname,
+    navigate,
+    setEstadoSesion,
+    tokenAlRenderizar
+  ]);
 
   useEffect(function() {
     let temporizadorExpiracion;
@@ -269,6 +338,12 @@ function ManejadorSesionExpirada() {
 
     function manejarSesionActualizada() {
       programarExpiracion();
+      if (!obtenerToken()) {
+        tokenValidado.current = null;
+        setEstadoSesion('anonima');
+      } else if (obtenerToken() !== tokenValidado.current) {
+        setEstadoSesion('validando');
+      }
       void verificarSesionRemota();
     }
 
@@ -288,7 +363,13 @@ function ManejadorSesionExpirada() {
       window.removeEventListener('focus', validarAlRecuperarFoco);
       window.removeEventListener(SESSION_UPDATED_EVENT, manejarSesionActualizada);
     };
-  }, []);
+  }, [setEstadoSesion, verificarSesionRemota, verificarTokenVigente]);
+
+  useEffect(function() {
+    if (reintentosValidacion > 0) {
+      void verificarSesionRemota();
+    }
+  }, [reintentosValidacion, verificarSesionRemota]);
 
   useEffect(function() {
     let temporizadorAviso;
@@ -623,7 +704,7 @@ function ManejadorSesionExpirada() {
       cerrarCanalActividad();
       reiniciarInactividadRef.current = null;
     };
-  }, []);
+  }, [verificarSesionRemota, verificarTokenVigente]);
 
   async function manejarContinuarSesion() {
     if (validandoContinuacion || !avisoInactividadRef.current) {
@@ -685,7 +766,7 @@ function ManejadorSesionExpirada() {
     }
 
     void verificarSesionRemota();
-  }, [location.pathname]);
+  }, [location.pathname, verificarSesionRemota, verificarTokenVigente]);
 
   const minutosRestantes = String(
     Math.floor(segundosRestantes / 60)
@@ -748,10 +829,25 @@ function ManejadorSesionExpirada() {
 }
 
 function App() {
+  const [estadoSesion, setEstadoSesion] = useState(function() {
+    return obtenerToken() ? 'validando' : 'anonima';
+  });
+  const [reintentosValidacion, setReintentosValidacion] = useState(0);
+
+  function reintentarValidacion() {
+    setReintentosValidacion(actual => actual + 1);
+  }
+
   return (
     <BrowserRouter>
-      <ManejadorSesionExpirada />
-      <Routes>
+      <EstadoSesionContext.Provider value={{
+        estadoSesion,
+        setEstadoSesion,
+        reintentosValidacion,
+        reintentarValidacion
+      }}>
+        <ManejadorSesionExpirada />
+        <Routes>
 
         {/* Inicio */}
         <Route
@@ -980,7 +1076,8 @@ function App() {
           element={<Navigate to="/" replace />}
         />
 
-      </Routes>
+        </Routes>
+      </EstadoSesionContext.Provider>
     </BrowserRouter>
   );
 }

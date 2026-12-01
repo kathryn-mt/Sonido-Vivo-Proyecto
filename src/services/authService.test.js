@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const apiMock = vi.hoisted(function() {
   return {
     post: vi.fn(),
-    patch: vi.fn()
+    patch: vi.fn(),
+    get: vi.fn()
   };
 });
 
@@ -19,10 +20,12 @@ import {
   cambiarPassword,
   cerrarSesion,
   estaAutenticado,
+  iniciarSesion,
   iniciarSesionPersonal,
   obtenerExpiracionToken,
   obtenerToken,
-  obtenerUsuario
+  obtenerUsuario,
+  verificarPerfilSesion
 } from './authService.js';
 
 function crearTokenPrueba(expiracion) {
@@ -46,6 +49,7 @@ describe('Servicio de autenticación personal', function() {
     sessionStorage.clear();
     apiMock.post.mockReset();
     apiMock.patch.mockReset();
+    apiMock.get.mockReset();
   });
 
   afterEach(function() {
@@ -84,6 +88,41 @@ describe('Servicio de autenticación personal', function() {
 
     expect(resultado.usuario.rol).toBe('VENDEDOR');
     expect(usuarioGuardado.rol).toBe('VENDEDOR');
+    expect(obtenerToken()).toBe('token-simulacion');
+  });
+
+  it('guarda el JWT después del inicio de sesión de cliente', async function() {
+    apiMock.post.mockResolvedValue({
+      data: {
+        token: 'jwt-cliente',
+        usuario: { id: 8, rol: 'CLIENTE' }
+      }
+    });
+
+    await iniciarSesion({
+      email: 'cliente@example.cl',
+      password: 'clave-segura'
+    });
+
+    expect(obtenerToken()).toBe('jwt-cliente');
+  });
+
+  it('consulta el perfil remoto al validar una sesión y retorna los datos del backend', async function() {
+    const usuario = { id: 42, rol: 'VENDEDOR' };
+    apiMock.get.mockResolvedValue({
+      data: { mensaje: 'Acceso autorizado', usuario }
+    });
+
+    await expect(verificarPerfilSesion()).resolves.toEqual(usuario);
+    expect(apiMock.get).toHaveBeenCalledWith('/v1/auth/perfil');
+  });
+
+  it('rechaza respuestas de perfil sin identidad o rol válidos', async function() {
+    apiMock.get.mockResolvedValue({ data: { usuario: { id: 42 } } });
+
+    await expect(verificarPerfilSesion()).rejects.toThrow(
+      'La respuesta del servidor no contiene un perfil válido.'
+    );
   });
 
   it('considera autenticado un JWT con expiración futura', function() {
@@ -94,6 +133,11 @@ describe('Servicio de autenticación personal', function() {
     expect(estaAutenticado()).toBe(true);
     expect(obtenerToken()).toBe(token);
     expect(obtenerExpiracionToken(token)).toBe(expiracion * 1000);
+  });
+
+  it('no autentica cuando no hay un JWT almacenado', function() {
+    expect(estaAutenticado()).toBe(false);
+    expect(obtenerToken()).toBeNull();
   });
 
   it('limpia la sesión cuando el JWT está vencido', function() {

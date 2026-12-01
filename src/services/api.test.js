@@ -35,6 +35,26 @@ describe('Manejo de sesión en respuestas HTTP', function() {
     vi.restoreAllMocks();
   });
 
+  it('envía el JWT a /v1/auth/perfil bajo la base /api', async function() {
+    sessionStorage.setItem('sonido_vivo_token', 'jwt-de-prueba');
+    let solicitud;
+    api.defaults.adapter = async function(config) {
+      solicitud = config;
+      return {
+        status: 200,
+        data: { usuario: { id: 42, rol: 'CLIENTE' } },
+        headers: {},
+        config
+      };
+    };
+
+    await api.get('/v1/auth/perfil');
+
+    expect(solicitud.baseURL).toBe('/api');
+    expect(solicitud.url).toBe('/v1/auth/perfil');
+    expect(solicitud.headers.Authorization).toBe('Bearer jwt-de-prueba');
+  });
+
   it('limpia una sesión y notifica al recibir 401 en un recurso protegido', async function() {
     sessionStorage.setItem('sonido_vivo_token', 'jwt-de-prueba');
     sessionStorage.setItem(

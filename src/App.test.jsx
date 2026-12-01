@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   act,
   cleanup,
@@ -30,6 +30,12 @@ const usuarioServiceMocks = vi.hoisted(function() {
   };
 });
 
+const authServiceMocks = vi.hoisted(function() {
+  return {
+    verificarPerfilSesion: vi.fn()
+  };
+});
+
 vi.mock('./context/CarritoContext', function() {
   return {
     useCarrito: contextoMocks.useCarrito
@@ -54,10 +60,33 @@ vi.mock('./services/usuarioService', function() {
   };
 });
 
+vi.mock('./services/authService', async function(importOriginal) {
+  const serviciosOriginales = await importOriginal();
+
+  return {
+    ...serviciosOriginales,
+    verificarPerfilSesion: authServiceMocks.verificarPerfilSesion
+  };
+});
+
 import App from './App.jsx';
 import api from './services/api.js';
 
 const adaptadorApiOriginal = api.defaults.adapter;
+
+function configurarPerfilRemotoPredeterminado() {
+  authServiceMocks.verificarPerfilSesion.mockReset().mockImplementation(
+    function() {
+      const usuario = JSON.parse(
+        sessionStorage.getItem('sonido_vivo_usuario') || 'null'
+      );
+      return Promise.resolve({
+        id: usuario?.id,
+        rol: usuario?.rol
+      });
+    }
+  );
+}
 
 function crearTokenPrueba(
   expiracion = Math.floor(Date.now() / 1000) + 3600
@@ -99,6 +128,10 @@ async function avanzarTiempo(ms) {
 }
 
 describe('Protección del panel de administración', function() {
+  beforeEach(function() {
+    configurarPerfilRemotoPredeterminado();
+  });
+
   afterEach(function() {
     cleanup();
     sessionStorage.clear();
@@ -110,6 +143,7 @@ describe('Protección del panel de administración', function() {
     usuarioServiceMocks.comprobarSesionUsuario
       .mockReset()
       .mockResolvedValue({});
+    configurarPerfilRemotoPredeterminado();
   });
 
   it('redirige al login y protege /admin después del cierre de sesión', async function() {
@@ -130,7 +164,7 @@ describe('Protección del panel de administración', function() {
     render(<App />);
 
     expect(
-      screen.getByRole('heading', { name: 'Panel de Administración' })
+      await screen.findByRole('heading', { name: 'Panel de Administración' })
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Mi cuenta/ }));
@@ -246,6 +280,7 @@ describe('Protección del panel de administración', function() {
 
     render(<App />);
 
+    await screen.findByRole('heading', { name: 'Panel de Administración' });
     fireEvent.click(
       screen.getByRole('button', { name: 'Registrar vendedor' })
     );
@@ -283,7 +318,9 @@ describe('Protección del panel de administración', function() {
     window.history.replaceState({}, '', '/admin');
 
     render(<App />);
-    expect(screen.getByRole('button', { name: /Mi cuenta/ })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /Mi cuenta/ })
+    ).toBeInTheDocument();
 
     await expect(api.get('/v1/recurso-protegido')).rejects.toThrow('Sesión inválida');
 
@@ -292,7 +329,7 @@ describe('Protección del panel de administración', function() {
     });
     expect(sessionStorage.getItem('sonido_vivo_token')).toBeNull();
     expect(sessionStorage.getItem('sonido_vivo_usuario')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Ingresar' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Ingresar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Mi cuenta/ })).not.toBeInTheDocument();
   });
 
@@ -408,7 +445,7 @@ describe('Protección del panel de administración', function() {
       'sonido_vivo_usuario',
       JSON.stringify({ id: 42, rol: 'CLIENTE' })
     );
-    usuarioServiceMocks.comprobarSesionUsuario.mockResolvedValue({
+    authServiceMocks.verificarPerfilSesion.mockResolvedValue({
       id: 42,
       rol: 'CLIENTE'
     });
@@ -420,18 +457,124 @@ describe('Protección del panel de administración', function() {
       render(<App />);
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(usuarioServiceMocks.comprobarSesionUsuario).toHaveBeenCalledTimes(1);
+    expect(authServiceMocks.verificarPerfilSesion).toHaveBeenCalledTimes(1);
 
     await act(async function() {
       window.dispatchEvent(new Event('focus'));
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(usuarioServiceMocks.comprobarSesionUsuario).toHaveBeenCalledTimes(2);
+    expect(authServiceMocks.verificarPerfilSesion).toHaveBeenCalledTimes(2);
 
     await act(async function() {
       await vi.advanceTimersByTimeAsync(60 * 1000);
     });
-    expect(usuarioServiceMocks.comprobarSesionUsuario).toHaveBeenCalledTimes(3);
+    expect(authServiceMocks.verificarPerfilSesion).toHaveBeenCalledTimes(3);
+  });
+
+  it('bloquea una ruta protegida hasta confirmar el perfil remoto', async function() {
+    let confirmarPerfil;
+    authServiceMocks.verificarPerfilSesion.mockReturnValue(
+      new Promise(function(resolve) {
+        confirmarPerfil = resolve;
+      })
+    );
+    renderizarRutaProtegida('/admin', 'ADMINISTRADOR');
+
+    await act(async function() {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Validando la sesión');
+    expect(
+      screen.queryByRole('heading', { name: 'Panel de Administración' })
+    ).not.toBeInTheDocument();
+    expect(authServiceMocks.verificarPerfilSesion).toHaveBeenCalledTimes(1);
+
+    await act(async function() {
+      confirmarPerfil({ id: 42, rol: 'ADMINISTRADOR' });
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Panel de Administración' })
+    ).toBeInTheDocument();
+  });
+
+  it('restaura los datos mínimos de rol cuando falta el usuario local', async function() {
+    sessionStorage.setItem('sonido_vivo_token', crearTokenPrueba());
+    authServiceMocks.verificarPerfilSesion.mockResolvedValue({
+      id: 42,
+      rol: 'ADMINISTRADOR'
+    });
+    contextoMocks.useCarrito.mockReturnValue({ cantidadTotal: 0 });
+    contextoMocks.useCatalogo.mockReturnValue({ productos: [] });
+    window.history.replaceState({}, '', '/admin');
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Panel de Administración' })
+    ).toBeInTheDocument();
+    expect(JSON.parse(sessionStorage.getItem('sonido_vivo_usuario'))).toEqual({
+      id: 42,
+      rol: 'ADMINISTRADOR'
+    });
+  });
+
+  it('usa el rol confirmado por el servidor en lugar del rol local obsoleto', async function() {
+    authServiceMocks.verificarPerfilSesion.mockResolvedValue({
+      id: 42,
+      rol: 'CLIENTE'
+    });
+    renderizarRutaProtegida('/admin', 'ADMINISTRADOR');
+
+    await waitFor(function() {
+      expect(window.location.pathname).toBe('/');
+    });
+
+    expect(JSON.parse(sessionStorage.getItem('sonido_vivo_usuario')).rol)
+      .toBe('CLIENTE');
+    expect(sessionStorage.getItem('sonido_vivo_token')).not.toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Panel de Administración' })
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['error de red', function() {
+      return new Error('Network Error');
+    }],
+    ['HTTP 500', function() {
+      const error = new Error('Error interno');
+      error.response = { status: 500 };
+      return error;
+    }]
+  ])('preserva la sesión y bloquea rutas protegidas ante %s', async function(
+    _nombreError,
+    crearError
+  ) {
+    authServiceMocks.verificarPerfilSesion.mockRejectedValue(crearError());
+    renderizarRutaProtegida('/admin', 'ADMINISTRADOR');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No fue posible validar tu sesión'
+    );
+    expect(window.location.pathname).toBe('/admin');
+    expect(sessionStorage.getItem('sonido_vivo_token')).not.toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Panel de Administración' })
+    ).not.toBeInTheDocument();
+
+    authServiceMocks.verificarPerfilSesion.mockResolvedValue({
+      id: 42,
+      rol: 'ADMINISTRADOR'
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Panel de Administración' })
+    ).toBeInTheDocument();
+    expect(authServiceMocks.verificarPerfilSesion).toHaveBeenCalledTimes(2);
   });
 
   it('cierra la sesión al alcanzar la expiración automática del JWT', async function() {
@@ -485,8 +628,8 @@ describe('Protección del panel de administración', function() {
       'sonido_vivo_usuario',
       JSON.stringify({ id: 42, rol: 'CLIENTE' })
     );
-    usuarioServiceMocks.comprobarSesionUsuario.mockImplementation(function() {
-      return api.get('/v1/usuarios/42');
+    authServiceMocks.verificarPerfilSesion.mockImplementation(function() {
+      return api.get('/v1/auth/perfil').then(respuesta => respuesta.data.usuario);
     });
     api.defaults.adapter = async function(config) {
       const error = new Error('Sesión inválida');
@@ -574,7 +717,7 @@ describe('Protección del panel de administración', function() {
 
   it('continúa solo tras validar el JWT y el perfil, y reinicia el plazo', async function() {
     vi.useFakeTimers();
-    usuarioServiceMocks.comprobarSesionUsuario.mockResolvedValue({
+    authServiceMocks.verificarPerfilSesion.mockResolvedValue({
       id: 42,
       rol: 'CLIENTE'
     });
@@ -582,7 +725,7 @@ describe('Protección del panel de administración', function() {
 
     await avanzarTiempo(12 * 60 * 1000);
     const comprobacionesAntesDeContinuar =
-      usuarioServiceMocks.comprobarSesionUsuario.mock.calls.length;
+      authServiceMocks.verificarPerfilSesion.mock.calls.length;
     fireEvent.click(
       screen.getByRole('button', { name: 'Sí, continuar en Sonido Vivo' })
     );
@@ -594,11 +737,11 @@ describe('Protección del panel de administración', function() {
     });
 
     expect(sessionStorage.getItem('sonido_vivo_token')).not.toBeNull();
-    expect(usuarioServiceMocks.comprobarSesionUsuario.mock.calls.length)
+    expect(authServiceMocks.verificarPerfilSesion.mock.calls.length)
       .toBeGreaterThan(comprobacionesAntesDeContinuar);
     await avanzarTiempo(500);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(usuarioServiceMocks.comprobarSesionUsuario).toHaveBeenCalled();
+    expect(authServiceMocks.verificarPerfilSesion).toHaveBeenCalled();
 
     await avanzarTiempo(11 * 60 * 1000 + 59 * 1000);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -646,8 +789,8 @@ describe('Protección del panel de administración', function() {
   it('cierra la sesión durante la cuenta regresiva cuando el backend responde 401', async function() {
     vi.useFakeTimers();
     let usuarioDesactivado = false;
-    usuarioServiceMocks.comprobarSesionUsuario.mockImplementation(function() {
-      return api.get('/v1/usuarios/42').then(function(respuesta) {
+    authServiceMocks.verificarPerfilSesion.mockImplementation(function() {
+      return api.get('/v1/auth/perfil').then(function(respuesta) {
         return respuesta.data.usuario;
       });
     });
@@ -709,6 +852,11 @@ describe('Protección del panel de administración', function() {
     vi.stubGlobal('BroadcastChannel', CanalActividadFalso);
     renderizarRutaProtegida('/admin', 'ADMINISTRADOR');
 
+    await act(async function() {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    screen.getByRole('button', { name: /Mi cuenta/ });
     fireEvent.click(screen.getByRole('button', { name: /Mi cuenta/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     expect(canales[0].cerrado).toBe(true);
@@ -734,11 +882,11 @@ describe('Protección del panel de administración', function() {
     ).toBeInTheDocument();
   });
 
-  it('permite que un vendedor autenticado acceda a su panel', function() {
+  it('permite que un vendedor autenticado acceda a su panel', async function() {
     renderizarRutaProtegida('/vendedor', 'VENDEDOR');
 
     expect(
-      screen.getByRole('heading', { name: 'Panel del Vendedor' })
+      await screen.findByRole('heading', { name: 'Panel del Vendedor' })
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe('/vendedor');
   });

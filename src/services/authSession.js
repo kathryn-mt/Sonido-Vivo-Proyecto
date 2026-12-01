@@ -39,3 +39,28 @@ export function actualizarUsuarioSesion(usuarioActualizado) {
 
   window.dispatchEvent(new Event(SESSION_UPDATED_EVENT));
 }
+
+export function sincronizarPerfilAutenticado(perfilAutorizado) {
+  const datosGuardados = sessionStorage.getItem(USER_KEY);
+  let usuarioGuardado = null;
+
+  if (datosGuardados) {
+    try {
+      usuarioGuardado = JSON.parse(datosGuardados);
+    } catch {
+      usuarioGuardado = null;
+    }
+  }
+
+  const mismoUsuario =
+    usuarioGuardado &&
+    typeof usuarioGuardado === 'object' &&
+    !Array.isArray(usuarioGuardado) &&
+    String(usuarioGuardado.id) === String(perfilAutorizado.id);
+  const usuarioActualizado = mismoUsuario
+    ? Object.assign({}, usuarioGuardado, perfilAutorizado)
+    : perfilAutorizado;
+
+  sessionStorage.setItem(USER_KEY, JSON.stringify(usuarioActualizado));
+  window.dispatchEvent(new Event(SESSION_UPDATED_EVENT));
+}
