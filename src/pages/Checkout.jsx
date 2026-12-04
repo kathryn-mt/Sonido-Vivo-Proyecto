@@ -47,7 +47,10 @@ function Checkout() {
   const estadoPedidoConfirmado = useState(null);
   const pedidoConfirmado = estadoPedidoConfirmado[0];
   const setPedidoConfirmado = estadoPedidoConfirmado[1];
-
+  
+  // Indica si el pedido se está procesando
+  const [procesandoPedido, setProcesandoPedido] = useState(false);
+ 
   function formatearPrecio(valor) {
     return '$' + Number(valor).toLocaleString('es-CL');
   }
@@ -62,10 +65,15 @@ function Checkout() {
     setErrores(actual => (Object.assign({}, actual, { [name]: '' })));
   }
 
-  function confirmarPedido(e) {
+  async function confirmarPedido(e) {
     e.preventDefault();
 
-    if (carrito.length === 0) return;
+    if (procesandoPedido) return;
+
+    if (carrito.length === 0) {
+  setMensajeError('Tu carrito está vacío.');
+  return;
+}
 
     const erroresFormulario = validarCheckout(datos, entrega);
 
@@ -76,8 +84,10 @@ function Checkout() {
       return;
     }
 
-    try {
-      const nuevoPedido = registrarPedidoConStock({
+    setProcesandoPedido(true);
+
+  try {
+    const nuevoPedido = await registrarPedidoConStock({
         cliente: {
           nombre: datos.nombre.trim(),
           correo: datos.correo.trim(),
@@ -112,38 +122,59 @@ function Checkout() {
         error.message ||
         'No se pudo guardar el pedido. Intenta nuevamente.'
       );
+    } finally {
+      setProcesandoPedido(false);
     }
   }
 
-  // Mensaje después de registrar el pedido
   if (pedidoConfirmado) {
-    return (
-      <section className="py-5">
-        <Alert variant="success" role="status">
-          <h1 className="h3">¡Pedido registrado!</h1>
+  return (
+    <section className="py-5">
+      <Alert variant="success" role="status">
+        <h1 className="h3">¡Pedido registrado correctamente!</h1>
 
-          <p>
-            Tu número de pedido es:
-            <strong> {pedidoConfirmado.id}</strong>
-          </p>
+        <p>
+          Tu número de pedido es:
+          <strong> {pedidoConfirmado.codigo_pedido}</strong>
+        </p>
 
-          <p>
-            Estado: {pedidoConfirmado.estado}
-          </p>
+        <p>
+          Estado: {pedidoConfirmado.estado}
+        </p>
 
-          <p className="mb-0">
-            Este pedido es de prueba y está guardado
-            solamente en este navegador.
-            No se ha realizado ningún cobro.
-          </p>
-        </Alert>
+        <p>
+          Total de la compra:
+          <strong>
+            {' '}{formatearPrecio(pedidoConfirmado.totalProductos)}
+          </strong>
+        </p>
 
-        <Button as={Link} to="/catalogo" variant="primary">
-          Volver al catálogo
-        </Button>
-      </section>
-    );
-  }
+        <p className="mb-0">
+          Tu pedido fue registrado correctamente.
+          Puedes consultar su estado en Mis pedidos.
+          No se ha realizado ningún pago en línea.
+        </p>
+      </Alert>
+
+      <Button
+        as={Link}
+        to="/mis-pedidos"
+        variant="primary"
+        className="me-2"
+      >
+        Ver mis pedidos
+      </Button>
+
+      <Button
+        as={Link}
+        to="/catalogo"
+        variant="outline-secondary"
+      >
+        Volver al catálogo
+      </Button>
+    </section>
+  );
+}
 
   // No permitir confirmar un carrito vacío
   if (carrito.length === 0) {
@@ -316,8 +347,11 @@ function Checkout() {
                   variant="primary"
                   size="lg"
                   className="w-100 mt-3"
+                  disabled={procesandoPedido}
                 >
-                  Confirmar pedido de prueba
+                  {procesandoPedido
+                    ? 'Procesando pedido...'
+                    : 'Confirmar pedido'}
                 </Button>
 
               </Form>
