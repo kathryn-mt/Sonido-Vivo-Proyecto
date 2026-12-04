@@ -1,74 +1,120 @@
-
 // @vitest-environment jsdom
 
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import '@testing-library/jest-dom/vitest';
-import MisPedidos from './MisPedidos.jsx';
-import { listarPedidos } from '../services/pedidoService';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  afterEach
+} from 'vitest';
 
-// Simular el servicio de pedidos
+import {
+  render,
+  screen,
+  fireEvent,
+  cleanup
+} from '@testing-library/react';
+
+import '@testing-library/jest-dom/vitest';
+
+import MisPedidos from './MisPedidos.jsx';
+
+import {
+  listarPedidos,
+  obtenerPedidoPorId
+} from '../services/pedidoService';
+
+// Simular las consultas al backend
 vi.mock('../services/pedidoService', () => ({
-  listarPedidos: vi.fn()
+  listarPedidos: vi.fn(),
+  obtenerPedidoPorId: vi.fn()
 }));
 
-describe('Consulta de pedidos - Katy', () => {
-
+describe('Consulta de pedidos', () => {
   afterEach(() => {
     cleanup();
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
-  it('encuentra un pedido con número y correo correctos', () => {
-
-    listarPedidos.mockReturnValue([
+  it('encuentra un pedido del cliente autenticado', async () => {
+    listarPedidos.mockResolvedValue([
       {
-        id: 'SV-123',
-        cliente: {
-          correo: 'katy@correo.cl'
-        },
-        estado: 'Pendiente',
-        fecha: '2026-10-20T18:00:00.000Z',
-        entrega: {
-          tipo: 'retiro'
-        },
-        productos: [
-          {
-            id: 1,
-            nombre: 'Guitarra Yamaha',
-            cantidad: 1,
-            precio: 10000
-          }
-        ],
-        totalProductos: 10000
+        id_pedido: 10,
+        codigo_pedido: 'SV-123',
+        estado: 'Pendiente'
       }
     ]);
+
+    obtenerPedidoPorId.mockResolvedValue({
+      id: 10,
+      codigo_pedido: 'SV-123',
+      fecha: '2026-10-20T18:00:00.000Z',
+      estado: 'Pendiente',
+      entrega: {
+        tipo: 'retiro'
+      },
+      productos: [
+        {
+          id: 1,
+          nombre: 'Guitarra Yamaha',
+          cantidad: 1,
+          subtotal: 10000
+        }
+      ],
+      totalProductos: 10000
+    });
 
     render(<MisPedidos />);
 
     fireEvent.change(
-      screen.getByPlaceholderText('Ejemplo: SV-123456789'),
-      { target: { value: 'SV-123' } }
-    );
-
-    fireEvent.change(
-      screen.getByPlaceholderText('ejemplo@gmail.com'),
-      { target: { value: 'katy@correo.cl' } }
+      screen.getByPlaceholderText('Ejemplo: SV-...'),
+      {
+        target: { value: 'SV-123' }
+      }
     );
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Buscar pedido' })
+      screen.getByRole('button', {
+        name: 'Buscar pedido'
+      })
     );
 
-    expect(listarPedidos).toHaveBeenCalledTimes(1);
-
     expect(
-      screen.getByText('Detalles del pedido')
+      await screen.findByText('Detalles del pedido')
     ).toBeInTheDocument();
 
+    expect(listarPedidos).toHaveBeenCalledTimes(1);
+    expect(obtenerPedidoPorId).toHaveBeenCalledWith(10);
+
     expect(
-      screen.getByText('SV-123')
+      screen.getByText('Guitarra Yamaha')
     ).toBeInTheDocument();
   });
 
+  it('informa cuando el pedido no pertenece a la cuenta', async () => {
+    listarPedidos.mockResolvedValue([]);
+
+    render(<MisPedidos />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText('Ejemplo: SV-...'),
+      {
+        target: { value: 'SV-999' }
+      }
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Buscar pedido'
+      })
+    );
+
+    expect(
+      await screen.findByText(
+        'No encontramos ese pedido en tu cuenta.'
+      )
+    ).toBeInTheDocument();
+
+    expect(obtenerPedidoPorId).not.toHaveBeenCalled();
+  });
 });

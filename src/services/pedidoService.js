@@ -1,127 +1,81 @@
-import { listarProductos, descontarStock } from './productoService';
-const CLAVE = 'sonido_vivo_pedidos';
+import api from './api';
 
-// Guardar un pedido nuevo
-export function registrarPedido(datos) {
-  const guardados = JSON.parse(
-    localStorage.getItem(CLAVE) || '[]'
-  );
+// ==========================================
+// LISTAR PEDIDOS
+// ==========================================
 
-  if (!Array.isArray(guardados)) {
-    throw new Error('No se pudieron leer los pedidos.');
-  }
-
-  const pedido = Object.assign({}, datos, {
-    id: `SV-${Date.now()}`,
-    fecha: new Date().toISOString(),
-    estado: 'Pendiente'
-  });
-
-  localStorage.setItem(
-    CLAVE,
-    JSON.stringify(guardados.concat(pedido))
-  );
-
-  return pedido;
-}
-
-// Recuperar los pedidos guardados
-export function listarPedidos() {
-  const guardados = JSON.parse(
-    localStorage.getItem(CLAVE) || '[]'
-  );
-
-  if (!Array.isArray(guardados)) {
-    throw new Error('No se pudieron leer los pedidos.');
-  }
-
-  return guardados;
-}
-
-export function actualizarEstadoPedido(id, nuevoEstado) {
-  const estadosPermitidos = [
-    'Pendiente',
-    'En preparación',
-    'Despachado',
-    'Entregado'
-  ];
-
-  // Comprobar que el estado sea válido
-  if (!estadosPermitidos.includes(nuevoEstado)) {
-    throw new Error('Estado de pedido no válido.');
-  }
-
-  // Recuperar todos los pedidos guardados
-  const pedidos = listarPedidos();
-
-  let pedidoActualizado = null;
-
-  // Buscar el pedido y cambiar su estado
-  const pedidosActualizados = pedidos.map(pedido => {
-    if (pedido.id === id) {
-      pedidoActualizado = Object.assign({}, pedido, { estado: nuevoEstado });
-
-      return pedidoActualizado;
-    }
-
-    return pedido;
-  });
-
-  // Si no encontramos el pedido
-  if (!pedidoActualizado) {
-    return null;
-  }
-
-  // Guardar la lista con el nuevo estado
-  localStorage.setItem(
-    CLAVE,
-    JSON.stringify(pedidosActualizados)
-  );
-
-  return pedidoActualizado;
-}
-
-export function registrarPedidoConStock(datos) {
-
-  // Comprobar que los pedidos guardados se puedan leer
-  listarPedidos();
-
-  // Guardar una copia del inventario actual
-  const inventarioAnterior = JSON.stringify(
-    listarProductos()
-  );
-
-  let stockDescontado = false;
-
+export async function listarPedidos() {
   try {
+    const respuesta = await api.get('/v1/pedidos');
 
-    // Primero comprobar y descontar las existencias
-    descontarStock(datos.productos);
+    return respuesta.data;
+  } catch (error) {
+    throw new Error(
+      error.response?.data?.mensaje ||
+      error.message ||
+      'No fue posible consultar los pedidos.'
+    );
+  }
+}
 
-    stockDescontado = true;
+// ==========================================
+// ACTUALIZAR ESTADO DE PEDIDO
+// ==========================================
 
-    // Registrar el pedido una vez actualizado el stock
-    const pedido = registrarPedido(datos);
+export async function actualizarEstadoPedido(id, nuevoEstado) {
+  try {
+    const respuesta = await api.patch(
+      `/v1/pedidos/${id}/estado`,
+      {
+        estado: nuevoEstado
+      }
+    );
 
-    return pedido;
+    return respuesta.data;
+  } catch (error) {
+    throw new Error(
+      error.response?.data?.mensaje ||
+      error.message ||
+      'No fue posible actualizar el estado del pedido.'
+    );
+  }
+}
+
+export async function registrarPedidoConStock(datos) {
+  try {
+    const respuesta = await api.post('/v1/pedidos', {
+      productos: datos.productos.map(producto => ({
+        id: producto.id,
+        cantidad: producto.cantidad
+      })),
+      entrega: datos.entrega
+    });
+
+    return respuesta.data.pedido;
 
   } catch (error) {
+    throw new Error(
+      error.response?.data?.mensaje ||
+      error.message ||
+      'No fue posible registrar el pedido.'
+    );
+  }
+}
 
-    // Si el pedido falló después del descuento,
-    // intentar recuperar el inventario anterior
-    if (stockDescontado) {
-      try {
-        localStorage.setItem(
-          'sonido_vivo_productos',
-          inventarioAnterior
-        );
-      } catch {
-        throw new Error(
-          'No se pudo registrar el pedido ni restaurar el inventario. Revisa los datos guardados.'
-        );
-      }
-    }
+// ==========================================
+// CONSULTAR PEDIDO POR ID
+// ==========================================
 
-    throw error;
+export async function obtenerPedidoPorId(id) {
+  try {
+    const respuesta = await api.get(`/v1/pedidos/${id}`);
+
+    return respuesta.data;
+  } catch (error) {
+    throw new Error(
+      error.response?.data?.mensaje ||
+      error.message ||
+      'No fue posible consultar el pedido.'
+    );
   }
 }
