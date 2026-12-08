@@ -5,7 +5,7 @@ import { Row, Col, Button, Alert, Spinner } from 'react-bootstrap';
 import { useCatalogo } from '../context/CatalogoContext';
 import FormularioProducto from '../components/organisms/FormularioProducto';
 import TablaProductos from '../components/organisms/TablaProductos';
-
+import AlertaStock from '../components/molecules/AlertaStock';
 
 // ADMINISTRACIÓN DE PRODUCTOS - KATY
 
@@ -300,6 +300,10 @@ function AdminProductos() {
           <h2 className="h4 mb-3">
             Inventario ({productos.length} productos)
           </h2>
+          {/* ALERTAS DE STOCK CRITICO */}
+          {!cargando && !errorCatalogo && (
+            <AlertaStock productos={productos} />
+          )}
 
           {/* CONFIRMAR ELIMINACIÓN */}
 

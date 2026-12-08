@@ -172,9 +172,10 @@ function AdminCategorias() {
           </h2>
 
           <Form onSubmit={guardarCategoria}>
-            <Form.Group className="mb-3">
+            <Form.Group className="mb-3" controlId="categoria-nombre">
               <Form.Label>Nombre</Form.Label>
               <Form.Control
+                type="text"
                 value={nombre}
                 onChange={evento => setNombre(evento.target.value)}
                 maxLength={100}
@@ -183,7 +184,7 @@ function AdminCategorias() {
               />
             </Form.Group>
 
-            <Form.Group className="mb-3">
+            <Form.Group className="mb-3" controlId="categoria-descripcion">
               <Form.Label>Descripción</Form.Label>
               <Form.Control
                 as="textarea"

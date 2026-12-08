@@ -22,7 +22,11 @@ export function normalizarProducto(producto) {
 
     stock: Number(producto.stock),
     descripcion: producto.descripcion ?? '',
-    imagen: producto.imagen_url ?? producto.imagen ?? '',
+    imagen: producto.imagen_url ??
+      producto.imagen ??
+      (producto.codigo
+        ? `/assets/productos/${producto.codigo}.jpg`
+        : ''),
     activo: producto.activo
   };
 }
