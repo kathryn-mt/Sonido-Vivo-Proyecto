@@ -9,6 +9,15 @@ function PanelAdministracion() {
 
   const opciones = [
     {
+      id: 5,
+      titulo: 'Administrar categorías',
+      descripcion:
+        'Permite crear, editar y eliminar categorías del catálogo.',
+      ruta: '/admin/categorias',
+      boton: 'Gestionar categorías'
+    },
+
+    {
       id: 1,
       titulo: 'Administrar productos',
       descripcion:

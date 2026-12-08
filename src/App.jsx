@@ -81,6 +81,7 @@ import MisPedidos from './pages/MisPedidos';
 
 // Páginas administrativas
 import AdminProductos from './pages/AdminProductos';
+import AdminCategorias from './pages/AdminCategorias';
 import AdminPedidos from './pages/AdminPedidos';
 import AdminUsuarios from './pages/AdminUsuarios';
 import PanelAdministracion from './pages/PanelAdministracion';
@@ -983,6 +984,19 @@ function App() {
             <LayoutPrincipal>
               <Checkout />
             </LayoutPrincipal>
+          }
+        />
+
+
+        {/* Administración de categorías */}
+        <Route
+          path="/admin/categorias"
+          element={
+            <RutaProtegidaAdministrador>
+              <LayoutPrincipal>
+                <AdminCategorias />
+              </LayoutPrincipal>
+            </RutaProtegidaAdministrador>
           }
         />
 
