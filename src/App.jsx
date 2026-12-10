@@ -84,6 +84,7 @@ import AdminProductos from './pages/AdminProductos';
 import AdminCategorias from './pages/AdminCategorias';
 import AdminPedidos from './pages/AdminPedidos';
 import AdminUsuarios from './pages/AdminUsuarios';
+import AdminReportes from './pages/AdminReportes';
 import PanelAdministracion from './pages/PanelAdministracion';
 import PanelVendedor from './pages/PanelVendedor';
 import CambiarPassword from './pages/CambiarPassword';
@@ -1019,6 +1020,17 @@ function App() {
             <RutaProtegidaAdministrador>
               <LayoutPrincipal>
                 <AdminPedidos />
+              </LayoutPrincipal>
+            </RutaProtegidaAdministrador>
+          }
+        />
+
+        <Route
+          path="/admin/reportes"
+          element={
+            <RutaProtegidaAdministrador>
+              <LayoutPrincipal>
+                <AdminReportes />
               </LayoutPrincipal>
             </RutaProtegidaAdministrador>
           }

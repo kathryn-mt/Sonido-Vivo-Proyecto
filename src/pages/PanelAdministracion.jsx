@@ -48,6 +48,14 @@ function PanelAdministracion() {
         'Consulta, edita y desactiva las cuentas registradas en Sonido Vivo.',
       ruta: '/admin/usuarios',
       boton: 'Gestionar usuarios'
+    },
+    {
+      id: 6,
+      titulo: 'Reportes administrativos',
+      descripcion:
+        'Consulta indicadores generales, ventas por período, estados de pago y productos más vendidos.',
+      ruta: '/admin/reportes',
+      boton: 'Ver reportes'
     }
   ];
 
@@ -101,9 +109,9 @@ function PanelAdministracion() {
       </Row>
 
       <Alert variant="info" className="mt-4">
-        El acceso visual a este panel está restringido a administradores
-        autenticados. Algunas funcionalidades administrativas aún están
-        en desarrollo.
+        El acceso a estas herramientas está restringido a administradores
+        autenticados. Las acciones disponibles dependen de los permisos de cada
+        módulo.
       </Alert>
 
     </section>

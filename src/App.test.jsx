@@ -36,6 +36,15 @@ const authServiceMocks = vi.hoisted(function() {
   };
 });
 
+const reportesServiceMocks = vi.hoisted(function() {
+  return {
+    obtenerResumenAdministrativo: vi.fn(),
+    obtenerVentasPorPeriodo: vi.fn(),
+    obtenerResumenPagos: vi.fn(),
+    obtenerProductosMasVendidos: vi.fn()
+  };
+});
+
 vi.mock('./context/CarritoContext', function() {
   return {
     useCarrito: contextoMocks.useCarrito
@@ -69,6 +78,10 @@ vi.mock('./services/authService', async function(importOriginal) {
   };
 });
 
+vi.mock('./services/reportesService.js', function() {
+  return reportesServiceMocks;
+});
+
 import App from './App.jsx';
 import api from './services/api.js';
 
@@ -86,6 +99,22 @@ function configurarPerfilRemotoPredeterminado() {
       });
     }
   );
+}
+
+function configurarReportesPredeterminados() {
+  reportesServiceMocks.obtenerResumenAdministrativo.mockResolvedValue({
+    resumen: {
+      total_usuarios: 0,
+      total_productos: 0,
+      total_pedidos: 0,
+      ventas_aprobadas: 0,
+      pedidos_pagados: 0,
+      pagos_pendientes: 0
+    }
+  });
+  reportesServiceMocks.obtenerVentasPorPeriodo.mockResolvedValue({ ventas: [] });
+  reportesServiceMocks.obtenerResumenPagos.mockResolvedValue({ resumen: {} });
+  reportesServiceMocks.obtenerProductosMasVendidos.mockResolvedValue({ productos: [] });
 }
 
 function crearTokenPrueba(
@@ -130,6 +159,7 @@ async function avanzarTiempo(ms) {
 describe('Protección del panel de administración', function() {
   beforeEach(function() {
     configurarPerfilRemotoPredeterminado();
+    configurarReportesPredeterminados();
   });
 
   afterEach(function() {
@@ -184,6 +214,42 @@ describe('Protección del panel de administración', function() {
       screen.queryByRole('heading', { name: 'Panel de Administración' })
     ).not.toBeInTheDocument();
     expect(screen.getByText('Inicia sesión para continuar')).toBeInTheDocument();
+  });
+
+  it('permite que un administrador consulte los reportes', async function() {
+    renderizarRutaProtegida('/admin/reportes', 'ADMINISTRADOR');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Reportes administrativos' })
+    ).toBeInTheDocument();
+    expect(reportesServiceMocks.obtenerResumenAdministrativo).toHaveBeenCalledOnce();
+  });
+
+  it.each(['VENDEDOR', 'CLIENTE'])(
+    'impide que un %s acceda a reportes administrativos',
+    async function(rol) {
+      renderizarRutaProtegida('/admin/reportes', rol);
+
+      await waitFor(function() {
+        expect(window.location.pathname).toBe('/');
+      });
+      expect(
+        screen.queryByRole('heading', { name: 'Reportes administrativos' })
+      ).not.toBeInTheDocument();
+      expect(reportesServiceMocks.obtenerResumenAdministrativo).not.toHaveBeenCalled();
+    }
+  );
+
+  it('redirige al login al acceder a reportes sin token', async function() {
+    renderizarRutaProtegida('/admin/reportes');
+
+    await waitFor(function() {
+      expect(window.location.pathname).toBe('/login');
+    });
+    expect(
+      screen.queryByRole('heading', { name: 'Reportes administrativos' })
+    ).not.toBeInTheDocument();
+    expect(reportesServiceMocks.obtenerResumenAdministrativo).not.toHaveBeenCalled();
   });
 
   it('redirige al login al intentar cambiar contraseña sin sesión', async function() {
