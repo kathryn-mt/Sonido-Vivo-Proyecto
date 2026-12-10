@@ -25,7 +25,13 @@ const INDICADORES = [
     { etiqueta: 'Total de pedidos', claves: ['total_pedidos', 'pedidos'] },
     {
         etiqueta: 'Ventas aprobadas',
-        claves: ['ventas_aprobadas', 'total_ventas_aprobadas', 'ventas', 'total_ventas'],
+        claves: [
+            'total_ventas_aprobadas_clp',
+            'ventas_aprobadas',
+            'total_ventas_aprobadas',
+            'ventas',
+            'total_ventas'
+        ],
         moneda: true
     },
     { etiqueta: 'Pedidos pagados', claves: ['pedidos_pagados', 'total_pedidos_pagados'] },
@@ -99,6 +105,10 @@ function desempaquetarObjeto(respuesta, clave) {
 }
 
 function desempaquetarLista(respuesta, claves) {
+    if (respuesta === null || respuesta === undefined) {
+        return [];
+    }
+
     if (Array.isArray(respuesta)) {
         return respuesta;
     }
@@ -107,6 +117,12 @@ function desempaquetarLista(respuesta, claves) {
         for (const clave of claves) {
             if (Array.isArray(respuesta[clave])) {
                 return respuesta[clave];
+            }
+            if (
+                Object.hasOwn(respuesta, clave) &&
+                (respuesta[clave] === null || respuesta[clave] === undefined)
+            ) {
+                return [];
             }
         }
     }
@@ -158,14 +174,57 @@ function formatearNumero(valor) {
         : '—';
 }
 
+function convertirNumero(valor) {
+    if (valor === null || valor === undefined || valor === '') {
+        return null;
+    }
+
+    const numero = Number(valor);
+    return Number.isFinite(numero) ? numero : null;
+}
+
+function formatearPeriodo(periodo) {
+    const valor = String(periodo ?? '');
+    const fechaIso = valor.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (fechaIso) {
+        return `${fechaIso[3]}-${fechaIso[2]}-${fechaIso[1]}`;
+    }
+
+    const fechaLocal = valor.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (fechaLocal) {
+        return `${fechaLocal[1]}-${fechaLocal[2]}-${fechaLocal[3]}`;
+    }
+
+    return valor;
+}
+
 function extraerVentas(respuesta) {
-    const registros = desempaquetarLista(respuesta, ['ventas', 'resultados', 'datos']);
+    if (respuesta === null || respuesta === undefined) {
+        return [];
+    }
+
+    const claveLista = ['ventas', 'resultados', 'datos'].find((clave) =>
+        Object.hasOwn(respuesta, clave)
+    );
+    const registros = Array.isArray(respuesta)
+        ? respuesta
+        : claveLista ? respuesta[claveLista] : undefined;
+
+    if (registros === null || registros === undefined) {
+        return [];
+    }
+
+    if (!Array.isArray(registros)) {
+        throw new Error('La respuesta del servidor no contiene una lista de ventas válida.');
+    }
+
     return registros.map((registro) => ({
         etiqueta: encontrarValor(registro, [
             'periodo', 'fecha', 'dia', 'mes', 'fecha_venta', 'agrupacion'
         ]) ?? '',
-        total: Number(encontrarValor(registro, [
-            'ventas_aprobadas', 'total_ventas', 'monto_total', 'total_clp', 'monto', 'total'
+        total: convertirNumero(encontrarValor(registro, [
+            'ventas_aprobadas_clp', 'ventas_aprobadas', 'total_ventas',
+            'monto_total', 'total_clp', 'monto', 'total'
         ]))
     }));
 }
@@ -185,11 +244,12 @@ function extraerProductos(respuesta) {
 
         return {
             nombre,
-            unidades: Number(encontrarValor(producto, [
+            unidades: convertirNumero(encontrarValor(producto, [
                 'unidades_vendidas', 'cantidad_vendida', 'cantidad', 'unidades', 'total_unidades'
             ])),
-            total: Number(encontrarValor(producto, [
-                'total_vendido', 'ventas_totales', 'monto_total', 'total_clp', 'total'
+            total: convertirNumero(encontrarValor(producto, [
+                'ventas_aprobadas_clp', 'total_vendido', 'ventas_totales',
+                'monto_total', 'total_clp', 'total'
             ]))
         };
     });
@@ -351,7 +411,13 @@ function AdminReportes() {
 
     const resumenSeguro = resumen || {};
     const registrosVentas = ventas || [];
-    const maximoVenta = Math.max(0, ...registrosVentas.map((registro) => registro.total || 0));
+    const montosValidos = registrosVentas
+        .map((registro) => registro.total)
+        .filter(Number.isFinite);
+    const maximoVenta = Math.max(0, ...montosValidos);
+    const totalVentas = montosValidos.length === registrosVentas.length
+        ? montosValidos.reduce((total, monto) => total + monto, 0)
+        : null;
     const estadosPago = pagos ? extraerEstadosPago(pagos) : [];
 
     return (
@@ -364,7 +430,10 @@ function AdminReportes() {
             <h2 className="h4 mb-3">Indicadores generales</h2>
             {errores.resumen && <Alert variant="danger" role="alert">{errores.resumen}</Alert>}
             {cargas.resumen ? (
-                <p role="status"><Spinner size="sm" className="me-2" />Cargando indicadores...</p>
+                <div className="mb-3" role="status">
+                    <Spinner size="sm" className="me-2" />
+                    Cargando indicadores...
+                </div>
             ) : resumen ? (
                 <Row xs={1} sm={2} lg={3} className="g-3 mb-5">
                     {INDICADORES.map((indicador) => {
@@ -435,30 +504,59 @@ function AdminReportes() {
                     {errores.filtros && <Alert variant="warning" role="alert">{errores.filtros}</Alert>}
                     {errores.ventas && <Alert variant="danger" role="alert">{errores.ventas}</Alert>}
                     {cargas.ventas ? (
-                        <p role="status"><Spinner size="sm" className="me-2" />Cargando ventas...</p>
+                        <div className="mb-3" role="status">
+                            <Spinner size="sm" className="me-2" />
+                            Cargando ventas...
+                        </div>
                     ) : registrosVentas.length === 0 ? (
                         <Alert variant="info">No hay ventas para el período seleccionado.</Alert>
                     ) : (
-                        <div className="reportes-grafico" aria-label="Gráfico de ventas">
-                            {registrosVentas.map((registro, indice) => (
-                                <div className="reportes-barra-fila" key={`${registro.etiqueta}-${indice}`}>
-                                    <span className="reportes-barra-etiqueta">{registro.etiqueta || 'Sin período'}</span>
-                                    <div className="reportes-barra-fondo">
-                                        <div
-                                            className="reportes-barra"
-                                            style={{
-                                                width: `${maximoVenta > 0
-                                                    ? Math.max(2, (registro.total / maximoVenta) * 100)
-                                                    : 0}%`
-                                            }}
-                                        />
+                        <>
+                            <Table striped bordered responsive className="align-middle mb-4">
+                                <thead>
+                                    <tr>
+                                        <th>Fecha</th>
+                                        <th className="text-end">Ventas aprobadas</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {registrosVentas.map((registro, indice) => (
+                                        <tr key={`${registro.etiqueta}-${indice}`}>
+                                            <td>{formatearPeriodo(registro.etiqueta) || 'Sin período'}</td>
+                                            <td className="text-end">{formatearMoneda(registro.total)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <th scope="row">Total</th>
+                                        <th className="text-end">{formatearMoneda(totalVentas)}</th>
+                                    </tr>
+                                </tfoot>
+                            </Table>
+                            <div className="reportes-grafico" aria-label="Gráfico de ventas">
+                                {registrosVentas.map((registro, indice) => (
+                                    <div className="reportes-barra-fila" key={`${registro.etiqueta}-${indice}`}>
+                                        <span className="reportes-barra-etiqueta">
+                                            {formatearPeriodo(registro.etiqueta) || 'Sin período'}
+                                        </span>
+                                        <div className="reportes-barra-fondo">
+                                            <div
+                                                className="reportes-barra"
+                                                style={{
+                                                    width: `${maximoVenta > 0 && Number.isFinite(registro.total)
+                                                        ? Math.max(2, (registro.total / maximoVenta) * 100)
+                                                        : 0}%`
+                                                }}
+                                            />
+                                        </div>
+                                        <span className="reportes-barra-valor">
+                                            {formatearMoneda(registro.total)}
+                                        </span>
                                     </div>
-                                    <span className="reportes-barra-valor">
-                                        {formatearMoneda(registro.total)}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
+                                ))}
+                            </div>
+                        </>
                     )}
                 </Card.Body>
             </Card>
@@ -470,7 +568,10 @@ function AdminReportes() {
                             <h2 className="h4 mb-3">Estado de pagos</h2>
                             {errores.pagos && <Alert variant="danger" role="alert">{errores.pagos}</Alert>}
                             {cargas.pagos ? (
-                                <p role="status"><Spinner size="sm" className="me-2" />Cargando pagos...</p>
+                                <div className="mb-3" role="status">
+                                    <Spinner size="sm" className="me-2" />
+                                    Cargando pagos...
+                                </div>
                             ) : estadosPago.length === 0 ? (
                                 <Alert variant="info">No hay estados de pago disponibles.</Alert>
                             ) : (
@@ -497,7 +598,10 @@ function AdminReportes() {
                             <h2 className="h4 mb-3">Productos más vendidos</h2>
                             {errores.productos && <Alert variant="danger" role="alert">{errores.productos}</Alert>}
                             {cargas.productos ? (
-                                <p role="status"><Spinner size="sm" className="me-2" />Cargando productos...</p>
+                                <div className="mb-3" role="status">
+                                    <Spinner size="sm" className="me-2" />
+                                    Cargando productos...
+                                </div>
                             ) : !productos || productos.length === 0 ? (
                                 <Alert variant="info">No hay productos vendidos para mostrar.</Alert>
                             ) : (
@@ -513,8 +617,16 @@ function AdminReportes() {
                                         {productos.map((producto, indice) => (
                                             <tr key={`${producto.nombre}-${indice}`}>
                                                 <td>{producto.nombre || 'Producto sin nombre'}</td>
-                                                <td className="text-end">{formatearNumero(producto.unidades)}</td>
-                                                <td className="text-end">{formatearMoneda(producto.total)}</td>
+                                                <td className="text-end">
+                                                    {Number.isFinite(producto.unidades)
+                                                        ? formatearNumero(producto.unidades)
+                                                        : '—'}
+                                                </td>
+                                                <td className="text-end">
+                                                    {Number.isFinite(producto.total)
+                                                        ? formatearMoneda(producto.total)
+                                                        : '—'}
+                                                </td>
                                             </tr>
                                         ))}
                                     </tbody>

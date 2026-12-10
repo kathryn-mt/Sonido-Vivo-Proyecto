@@ -15,16 +15,24 @@ import {
 } from '../services/pedidoService';
 
 // ==========================================
-// ESTADOS PERMITIDOS POR EL BACKEND
+// TRANSICIONES PERMITIDAS POR EL BACKEND
 // ==========================================
 
-const ESTADOS = [
-  'Pendiente',
-  'En preparación',
-  'Enviado',
-  'Entregado',
-  'Cancelado'
-];
+const TRANSICIONES_PERMITIDAS = {
+  'Pendiente': ['Cancelado'],
+  'Confirmado': ['En preparación', 'Cancelado'],
+  'En preparación': ['Enviado', 'Cancelado'],
+  'Enviado': ['Entregado'],
+  'Entregado': [],
+  'Cancelado': []
+};
+
+function obtenerEstadosDisponibles(estadoActual) {
+  return [
+    estadoActual,
+    ...(TRANSICIONES_PERMITIDAS[estadoActual] || [])
+  ];
+}
 
 // ==========================================
 // ADMINISTRACIÓN DE PEDIDOS
@@ -39,6 +47,7 @@ function AdminPedidos() {
   const [consultandoId, setConsultandoId] = useState(null);
   const [detalle, setDetalle] = useState(null);
   const [mensaje, setMensaje] = useState('');
+  const [aviso, setAviso] = useState('');
   const [error, setError] = useState('');
 
   // ==========================================
@@ -60,6 +69,7 @@ function AdminPedidos() {
   const cargarPedidos = useCallback(async () => {
     setCargando(true);
     setError('');
+    setAviso('');
 
     try {
       const resultado = await listarPedidos();
@@ -81,21 +91,36 @@ function AdminPedidos() {
 
   async function cambiarEstado(id, nuevoEstado) {
     setMensaje('');
+    setAviso('');
     setError('');
     setActualizandoId(id);
 
     try {
       await actualizarEstadoPedido(id, nuevoEstado);
 
-      // Recargar los pedidos y comprobar que la consulta funcione
-      const pedidosActualizados = await listarPedidos();
-      setPedidos(pedidosActualizados);
+      setPedidos(pedidosActuales => pedidosActuales.map(pedido =>
+        pedido.id_pedido === id
+          ? { ...pedido, estado: nuevoEstado }
+          : pedido
+      ));
 
       setMensaje(
         `El pedido ${id} se actualizó correctamente.`
       );
 
-      if (detalle?.id === id) {
+      try {
+        const pedidosActualizados = await listarPedidos();
+        setPedidos(pedidosActualizados);
+      } catch (errorRecarga) {
+        setAviso(
+          `El cambio del pedido ${id} se guardó, pero no se pudo actualizar ` +
+          `la lista: ${errorRecarga.message} El nuevo estado se mantiene ` +
+          'visible para este pedido; pulsa "Actualizar pedidos" para sincronizar.'
+        );
+        return;
+      }
+
+      if (String(detalle?.id) === String(id)) {
         setDetalle(null);
       }
     } catch (errorActualizacion) {
@@ -158,6 +183,12 @@ function AdminPedidos() {
         </Alert>
       )}
 
+      {aviso && (
+        <Alert variant="warning" role="alert">
+          {aviso}
+        </Alert>
+      )}
+
       {error && (
         <Alert variant="danger" role="alert">
           {error}
@@ -165,10 +196,10 @@ function AdminPedidos() {
       )}
 
       {cargando ? (
-        <p>
+        <div className="mb-3" role="status">
           <Spinner size="sm" className="me-2" />
           Cargando pedidos...
-        </p>
+        </div>
       ) : pedidos.length === 0 ? (
         <Alert variant="info">
           No hay pedidos registrados.
@@ -215,12 +246,18 @@ function AdminPedidos() {
                       )
                     }
                   >
-                    {ESTADOS.map(estado => (
+                    {obtenerEstadosDisponibles(pedido.estado).map(estado => (
                       <option key={estado} value={estado}>
                         {estado}
                       </option>
                     ))}
                   </Form.Select>
+                  {pedido.estado === 'Pendiente' && (
+                    <small className="d-block mt-1 text-muted">
+                      El pago debe aprobarse primero; entonces el pedido pasará
+                      automáticamente a Confirmado.
+                    </small>
+                  )}
                 </td>
 
                 <td>
