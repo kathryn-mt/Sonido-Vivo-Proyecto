@@ -61,7 +61,16 @@ describe('Consulta de pedidos', () => {
           subtotal: 10000
         }
       ],
-      totalProductos: 10000
+      totalProductos: 10000,
+      historial: [
+        {
+          id: 1,
+          estadoAnterior: null,
+          estadoNuevo: 'Pendiente',
+          idUsuarioResponsable: 7,
+          fechaCambio: '2026-12-10T12:00:00.000Z'
+        }
+      ]
     });
 
     render(<MisPedidos />);
@@ -88,6 +97,14 @@ describe('Consulta de pedidos', () => {
 
     expect(
       screen.getByText('Guitarra Yamaha')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText('Historial del pedido')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText('Estado inicial')
     ).toBeInTheDocument();
   });
 

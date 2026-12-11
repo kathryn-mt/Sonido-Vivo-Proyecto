@@ -337,6 +337,49 @@ function MisPedidos() {
                   {pedido.estado}
                 </p>
 
+                {/* HISTORIAL DE ESTADOS DEL PEDIDO */}
+
+                <h3 className="h5 mt-4">
+                  Historial del pedido
+                </h3>
+
+                {Array.isArray(pedido.historial) &&
+                pedido.historial.length > 0 ? (
+                  <ol className="list-group list-group-numbered mb-4">
+                    {pedido.historial.map(registro => (
+                      <li
+                        key={registro.id}
+                        className="list-group-item"
+                      >
+                        <div className="fw-bold">
+                          {registro.estadoNuevo}
+                        </div>
+
+                        <small className="text-muted">
+                          {registro.estadoAnterior
+                            ? `Cambio desde ${registro.estadoAnterior}`
+                            : 'Estado inicial'}
+                        </small>
+
+                        <div>
+                          <small className="text-muted">
+                            {registro.fechaCambio
+                              ? new Date(
+                                  registro.fechaCambio
+                                ).toLocaleString('es-CL')
+                              : 'Fecha no disponible'}
+                          </small>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <Alert variant="light" className="mb-4">
+                    Todavía no hay movimientos registrados
+                    para este pedido.
+                  </Alert>
+                )}
+
                 <p>
                   <strong>Tipo de entrega:</strong>{' '}
                   {pedido.entrega?.tipo === 'retiro'
