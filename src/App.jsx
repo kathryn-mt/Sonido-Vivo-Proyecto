@@ -1096,6 +1096,16 @@ function App() {
             </RutaProtegidaVendedor>
           }
         />
+        <Route
+          path="/vendedor/pedidos"
+          element={
+            <RutaProtegidaVendedor>
+              <LayoutPrincipal>
+                <AdminPedidos />
+              </LayoutPrincipal>
+            </RutaProtegidaVendedor>
+          }
+        />
 
         <Route
           path="*"
