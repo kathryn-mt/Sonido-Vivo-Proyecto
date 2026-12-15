@@ -1,47 +1,88 @@
-# Sonido Vivo
+# Sonido Vivo - Frontend
 
-Proyecto académico para la asignatura **DSY1104 Desarrollo Fullstack II**.
+## 1. Identificación del proyecto
 
-## Descripción
+**Proyecto:** Sonido Vivo
+**Asignatura:** Desarrollo Fullstack II (DSY1104)
+**Institución:** Duoc UC
 
-Aplicación web frontend para una tienda de instrumentos musicales y equipos de audio, conectada a una API backend.
+**Integrantes:**
 
-## Tecnologías
+- Matías Pardo
+- Kathryn Mora
+- Noemí Pichiguen
 
-- React y JavaScript
-- Vite
-- Bootstrap y React Bootstrap
-- React Router DOM
-- Axios
+## 2. Requisitos previos
 
-## Repositorios
+Para ejecutar el proyecto se necesita tener instalado:
 
-- Frontend: [Sonido Vivo - Frontend](https://github.com/kathryn-mt/Sonido-Vivo-Proyecto)
-- Backend: [Sonido Vivo - Backend](https://github.com/kathryn-mt/sonido-vivo-backend)
-
-## Requisitos
-
-- Node.js 20.19 o superior, o 22.12 o superior
+- Node.js
 - npm
-- API backend disponible
+- Git
 
-## Instalación y ejecución
+## 3. Instrucciones de instalación y ejecución
+
+Clonar el repositorio:
 
 ```bash
 git clone https://github.com/kathryn-mt/Sonido-Vivo-Proyecto.git
+```
+
+Ingresar a la carpeta del proyecto:
+
+```bash
 cd Sonido-Vivo-Proyecto
-npm install
+```
+
+Instalar las dependencias:
+
+```bash
+npm ci
+```
+
+Ejecutar el proyecto en modo desarrollo:
+
+```bash
 npm run dev
 ```
 
-## Conexión con el backend
+Una vez iniciado, Vite mostrará en la terminal la dirección local para acceder a la aplicación desde el navegador.
 
-El frontend envía las solicitudes a `/api`. En desarrollo, Vite las redirige al backend configurado mediante `VITE_API_PROXY_TARGET`.
+Para generar la versión de producción:
 
-Para una API local, crea un archivo `.env.local` en la raíz del proyecto con:
-
-```env
-VITE_API_PROXY_TARGET=http://localhost:3000
+```bash
+npm run build
 ```
 
-Configura la dirección adecuada para tu entorno. No incluyas credenciales ni tokens en este archivo o en el repositorio.
+## 4. Referencia al backend
+
+El frontend de Sonido Vivo se conecta con el backend desarrollado en Node.js y Express, utilizando PostgreSQL como base de datos.
+
+**Repositorio del backend:**
+
+[https://github.com/kathryn-mt/sonido-vivo-backend](https://github.com/kathryn-mt/sonido-vivo-backend)
+
+La configuración de comunicación con la API se encuentra en:
+
+`src/services/api.js`
+
+La aplicación utiliza la ruta `/api` para comunicarse con el backend.
+
+## 5. Aplicación desplegada
+
+**Frontend:**
+[http://34.197.166.59](http://34.197.166.59)
+
+## 6. Documentación del proyecto
+
+La documentación correspondiente a la evaluación y entrega final se encuentra en la siguiente carpeta de Google Drive:
+
+**Carpeta de documentación:**
+
+[https://drive.google.com/drive/folders/1s2Hp9zPLpp-i-N0xKjIGGT70-6hLGwsF?usp=sharing](https://drive.google.com/drive/folders/1s2Hp9zPLpp-i-N0xKjIGGT70-6hLGwsF?usp=sharing)
+
+## 7. Video de presentación EFT
+
+**Video de presentación:**
+
+[https://drive.google.com/file/d/1xYqXmjM7rs81HiXsO3-LQk-L02qp-Iq3/view?usp=sharing](https://drive.google.com/file/d/1xYqXmjM7rs81HiXsO3-LQk-L02qp-Iq3/view?usp=sharing)
